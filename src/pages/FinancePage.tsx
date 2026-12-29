@@ -1,0 +1,454 @@
+import { useEffect, useState } from "react";
+import { useHouse, useAuth } from "../app/CasaProviders";
+import { apiRequest } from "../lib/casaApi";
+import {
+  cash,
+  food,
+  cents,
+  monthDate,
+  flow,
+  type Entry,
+} from "../finance/flow";
+import { Overview, Months, Simulator, ImportPlan } from "../finance/Planning";
+import { invoice } from "../finance/flow";
+import "./finance.css";
+
+type Ledger = {
+  id: string;
+  scope: "personal" | "shared";
+  owner_user_id: string | null;
+};
+const reais = (n: number) =>
+  (n / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const br = (d: string) => d.split("-").reverse().join("/");
+const now = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(
+    new Date(),
+  );
+
+export function FinancePage() {
+  const { house } = useHouse();
+  const { session } = useAuth();
+  return house && session ? (
+    <Books
+      key={house.id + session.user.id}
+      house={house.id}
+      user={session.user.id}
+    />
+  ) : null;
+}
+
+function Books({ house, user }: { house: string; user: string }) {
+  const [books, set] = useState<Ledger[]>();
+  const [id, pick] = useState("");
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    let live = true;
+    apiRequest<Ledger[]>(
+      "GET",
+      "finance_ledgers?select=id,scope,owner_user_id&house_id=eq." + house,
+    )
+      .then((list) => {
+        if (!live) return;
+        const visible = list.filter(
+          (b) => b.scope === "shared" || b.owner_user_id === user,
+        );
+        set(visible);
+        pick(
+          visible.find((b) => b.scope === "personal")?.id ||
+            visible[0]?.id ||
+            "",
+        );
+      })
+      .catch(() => {
+        if (live) fail(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [house, user]);
+  if (failed)
+    return (
+      <p role="alert">
+        Não foi possível consultar os livros. Confira o acesso ao Neon.
+      </p>
+    );
+  if (!books) return <p>Consultando livros…</p>;
+  if (!id) return <p>Nenhum livro disponível para esta conta.</p>;
+  return (
+    <section className="nf">
+      <header>
+        <h2>Finanças</h2>
+        <select
+          aria-label="Visibilidade"
+          value={id}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {books.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.scope === "shared"
+                ? "Casa · compartilhado"
+                : "Pessoal · privado"}
+            </option>
+          ))}
+        </select>
+      </header>
+      <Panel
+        key={id}
+        house={house}
+        ledger={id}
+        shared={books.find((b) => b.id === id)?.scope === "shared"}
+      />
+    </section>
+  );
+}
+
+function Panel({
+  house,
+  ledger,
+  shared,
+}: {
+  house: string;
+  ledger: string;
+  shared: boolean;
+}) {
+  const [data, set] = useState<Entry[]>();
+  const [error, show] = useState("");
+  const [busy, lock] = useState(false);
+  const [version, reload] = useState(0);
+  const [tab, open] = useState("Agenda");
+  const [book, choose] = useState(cash);
+  const today = now();
+  const [end, until] = useState(monthDate(today, 1));
+  const filter =
+    "house_id=eq." +
+    house +
+    "&ledger_id=eq." +
+    ledger +
+    "&notes=in.(" +
+    cash +
+    "," +
+    food +
+    ")";
+  useEffect(() => {
+    let live = true;
+    async function read() {
+      const items: Entry[] = [];
+      for (;;) {
+        const batch = await apiRequest<Entry[]>(
+          "GET",
+          "finance_transactions?" +
+            filter +
+            "&select=id,description,amount_cents,due_on,kind,status,notes&order=id&limit=100&offset=" +
+            items.length,
+        );
+        items.push(...batch);
+        if (batch.length < 100) break;
+      }
+      if (live) {
+        set(items);
+        show("");
+      }
+    }
+    read().catch(() => {
+      if (live) {
+        set(undefined);
+        show("Falha ao atualizar. Confira a conexão.");
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [filter, version]);
+  function refresh() {
+    set(undefined);
+    reload((v) => v + 1);
+  }
+  async function save(fn: () => Promise<unknown>) {
+    if (busy) return;
+    lock(true);
+    show("");
+    try {
+      await fn();
+      refresh();
+    } catch (e) {
+      show(
+        e instanceof RangeError
+          ? e.message
+          : "Confira os dados e atualize antes de repetir.",
+      );
+    } finally {
+      lock(false);
+    }
+  }
+  function change(e: Entry, status: "posted" | "planned" | "cancelled") {
+    if (status === "cancelled" && !window.confirm("Cancelar este lançamento?"))
+      return;
+    void save(async () => {
+      const result = await apiRequest<Entry[]>(
+        "PATCH",
+        "finance_transactions?" +
+          filter +
+          "&id=eq." +
+          e.id +
+          "&status=eq." +
+          e.status,
+        { status, paid_on: status === "posted" ? now() : null },
+      );
+      if (result.length !== 1) throw Error();
+    });
+  }
+  function add(rows: Entry[]) {
+    void save(async () => {
+      await apiRequest(
+        "POST",
+        "finance_transactions",
+        rows.map((row) => ({
+          ...row,
+          house_id: house,
+          ledger_id: ledger,
+          occurred_on: row.due_on,
+          paid_on: row.status === "posted" ? row.due_on : null,
+        })),
+      );
+    });
+  }
+  const p = flow(data ?? [], today, end, book);
+  const matches = (e: Entry) =>
+    tab !== "Cartões" || e.description.startsWith(invoice);
+  const pending = p.rows.filter(matches);
+  const done = data
+    ?.filter((e) => matches(e) && e.notes === book && e.status === "posted")
+    .sort((a, b) => b.due_on.localeCompare(a.due_on));
+  return (
+    <>
+      <div className="nf-info">
+        {shared
+          ? "Compartilhado com todos os moradores"
+          : "Visível apenas para você"}{" "}
+        ·{" "}
+        <button disabled={busy} onClick={refresh}>
+          Atualizar
+        </button>
+      </div>
+      <nav aria-label="Visões financeiras">
+        {["Agenda", "Por mês", "Cartões", "Empréstimos", "VA e VR"].map((t) => (
+          <button
+            key={t}
+            aria-pressed={tab === t}
+            onClick={() => {
+              open(t);
+              choose(t === "VA e VR" ? food : cash);
+            }}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
+      {error && <p role="alert">{error}</p>}
+      {!data && !error && <p>Carregando lançamentos…</p>}
+      {data && (
+        <>
+          <header>
+            <label>
+              Projetar até
+              <input
+                type="date"
+                min={today}
+                max={monthDate(today, 120)}
+                value={end}
+                onChange={(e) => {
+                  if (
+                    e.target.value >= today &&
+                    e.target.value <= monthDate(today, 120)
+                  )
+                    until(e.target.value);
+                }}
+              />
+            </label>
+            {[1, 3, 12, 24].map((n) => (
+              <button key={n} onClick={() => until(monthDate(today, n))}>
+                {n} {n === 1 ? "mês" : "meses"}
+              </button>
+            ))}
+          </header>
+          <Overview p={p} today={today} end={end} benefits={book === food} />
+          {tab === "Por mês" ? (
+            <Months p={p} today={today} end={end} />
+          ) : tab === "Empréstimos" ? (
+            <Simulator
+              data={data}
+              today={today}
+              end={end}
+              busy={busy}
+              save={add}
+            />
+          ) : (
+            <>
+              {tab === "Cartões" ? (
+                <p>
+                  Registre uma saída pelo total de cada fatura. Evite repetir as
+                  compras que já fazem parte dela. O saldo acima inclui toda a
+                  agenda.
+                </p>
+              ) : (
+                <p>
+                  Comece pelo saldo atual como entrada realizada. Saídas do dia
+                  vêm antes das entradas. Atualize após mudanças no outro
+                  aparelho.
+                </p>
+              )}
+              <details open={!data.length}>
+                <summary>＋ Novo lançamento</summary>
+                <form
+                  key={tab}
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    const f = new FormData(ev.currentTarget);
+                    const date = String(f.get("date")),
+                      count = Number(f.get("count")),
+                      status = String(f.get("status"));
+                    void save(async () => {
+                      if (status === "posted" && (date > now() || count > 1))
+                        throw new RangeError(
+                          "Registre uma baixa por vez, até hoje.",
+                        );
+                      if (!String(f.get("title")).trim())
+                        throw new RangeError("Informe uma descrição.");
+                      const amount = cents(String(f.get("amount")));
+                      const entries = Array.from({ length: count }, (_, i) => ({
+                        id: crypto.randomUUID(),
+                        house_id: house,
+                        ledger_id: ledger,
+                        notes: book,
+                        kind: f.get("kind"),
+                        status,
+                        description:
+                          (tab === "Cartões" ? invoice : "") +
+                          String(f.get("title")).trim() +
+                          (count > 1 ? " · " + (i + 1) + "/" + count : ""),
+                        amount_cents: amount,
+                        due_on: monthDate(date, i),
+                        occurred_on: monthDate(date, i),
+                        paid_on: status === "posted" ? date : null,
+                      }));
+                      await apiRequest("POST", "finance_transactions", entries);
+                    });
+                  }}
+                >
+                  <label>
+                    Descrição
+                    <input
+                      name="title"
+                      maxLength={170}
+                      required
+                      placeholder="Ex. Fatura de março"
+                    />
+                  </label>
+                  <label>
+                    Movimento
+                    <select name="kind">
+                      <option value="expense">Saída</option>
+                      {tab !== "Cartões" && (
+                        <option value="income">Entrada</option>
+                      )}
+                    </select>
+                  </label>
+                  <label>
+                    Valor por mês (R$)
+                    <input
+                      name="amount"
+                      inputMode="decimal"
+                      required
+                      placeholder="0,00"
+                    />
+                  </label>
+                  <label>
+                    Primeira data
+                    <input
+                      name="date"
+                      type="date"
+                      defaultValue={today}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Meses
+                    <input
+                      name="count"
+                      type="number"
+                      min="1"
+                      max="120"
+                      defaultValue="1"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Situação
+                    <select name="status">
+                      <option value="planned">Previsto</option>
+                      <option value="posted">Realizado</option>
+                    </select>
+                  </label>
+                  <button disabled={busy}>
+                    Adicionar {shared ? "à Casa" : "ao pessoal"}
+                  </button>
+                </form>
+              </details>
+              {tab === "Agenda" && (
+                <ImportPlan
+                  data={data}
+                  busy={busy}
+                  shared={shared}
+                  save={add}
+                />
+              )}
+              <h3>Pendências até {br(end)}</h3>
+              {!pending.length && <p>Nenhuma pendência neste período.</p>}
+              {pending.map((e) => (
+                <article key={e.id}>
+                  <div>
+                    {br(e.due_on)} · {e.description}
+                    <b>
+                      {e.kind === "expense" ? "−" : "+"}
+                      {reais(e.amount_cents)} · saldo {reais(e.balance)}
+                    </b>
+                  </div>
+                  <button disabled={busy} onClick={() => change(e, "posted")}>
+                    {e.kind === "expense" ? "Paguei" : "Recebi"}
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => change(e, "cancelled")}
+                  >
+                    Cancelar
+                  </button>
+                </article>
+              ))}
+              <details>
+                <summary>Realizados ({done?.length})</summary>
+                {done?.map((e) => (
+                  <article key={e.id}>
+                    <div>
+                      {br(e.due_on)} · {e.description}
+                      <b>
+                        {e.kind === "expense" ? "−" : "+"}
+                        {reais(e.amount_cents)}
+                      </b>
+                    </div>
+                    <button
+                      disabled={busy}
+                      onClick={() => change(e, "planned")}
+                    >
+                      Reabrir
+                    </button>
+                  </article>
+                ))}
+              </details>
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}

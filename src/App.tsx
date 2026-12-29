@@ -1,3 +1,4 @@
+import { FinancePage } from "./pages/FinancePage";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
 import { AuthProvider, HouseProvider, useAuth, useHouse } from "./app/CasaProviders";
@@ -31,6 +32,7 @@ function FullCasaApp() {
         <Route element={<RequireAuth />}>
           <Route element={<HouseProvider><HouseLayout /></HouseProvider>}>
             <Route index element={<DashboardPage />} />
+            <Route path="/financas" element={<FinancePage />} />
             <Route path="/estoque" element={<InventoryPage />} />
             <Route path="/locais" element={<LocationsPage />} />
             <Route path="/etiquetas" element={<LabelsPage />} />

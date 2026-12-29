@@ -1,0 +1,228 @@
+.nf {
+  max-width: 960px;
+  margin: auto;
+  padding: 16px;
+  color: #163447;
+  font: 16px/1.5 system-ui;
+  background: #f7f9f8;
+  border-radius: 18px;
+}
+.nf header,
+.nf article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.nf h2,
+.nf article div {
+  margin: 0 auto 0 0;
+  overflow-wrap: anywhere;
+}
+.nf button,
+.nf input,
+.nf select {
+  font: inherit;
+  min-width: 0;
+  border: 1px solid #adc1c0;
+  border-radius: 10px;
+  padding: 10px;
+  background: white;
+  color: inherit;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.nf button,
+.nf summary {
+  cursor: pointer;
+}
+.nf button[aria-pressed="true"],
+.nf form button {
+  background: #126256;
+  color: white;
+}
+.nf-grid,
+.nf form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.nf-grid div,
+.nf form {
+  padding: 16px;
+  background: white;
+  border-radius: 14px;
+}
+.nf strong,
+.nf b {
+  display: block;
+}
+.nf strong {
+  font-size: 22px;
+  color: #126256;
+}
+.nf .neg,
+.nf [role="alert"] {
+  color: #a52e24;
+}
+.nf label {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+.nf article,
+.nf details {
+  border-top: 1px solid #d5dede;
+  padding: 12px 0;
+}
+.nf {
+  max-width: 1040px;
+  background: transparent;
+  padding: 0;
+  color: #203b35;
+  font-variant-numeric: tabular-nums;
+}
+.nf h2 {
+  font:
+    bold clamp(28px, 5vw, 40px) Georgia,
+    serif;
+}
+.nf nav {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  margin: 18px 0 12px;
+  padding-bottom: 6px;
+}
+.nf nav button {
+  white-space: nowrap;
+  border-radius: 22px;
+  padding: 9px 16px;
+}
+.nf button:hover {
+  background: #d2e7dc;
+  color: #143e34;
+}
+.nf button:disabled {
+  opacity: 0.6;
+}
+.nf header {
+  align-items: end;
+}
+.nf .nf-info {
+  font-size: 14px;
+  color: #53645e;
+}
+.nf .nf-info button {
+  border: 0;
+  background: none;
+  color: #126256;
+  padding: 4px;
+  text-decoration: underline;
+}
+.nf-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  background: linear-gradient(115deg, #103f37, #1e594a);
+  color: white;
+  padding: 28px;
+  border-radius: 20px;
+}
+.nf-hero small,
+.nf-hero span {
+  font-size: 14px;
+  color: #e1efe8;
+}
+.nf-hero strong {
+  color: white;
+  font-size: clamp(26px, 4vw, 36px);
+  letter-spacing: -1px;
+}
+.nf-hero > div + div {
+  border-left: 1px solid #ffffff45;
+  padding-left: 24px;
+}
+.nf-alert,
+.nf [role="alert"] {
+  background: #fff1de;
+  padding: 14px;
+  border-radius: 12px;
+  color: #843605;
+}
+.nf summary {
+  font-weight: 600;
+  padding: 6px 0;
+}
+.nf details {
+  margin: 12px 0;
+  border: none;
+  background: #fff;
+  padding: 12px 16px;
+  border-radius: 14px;
+}
+.nf .nf-bar {
+  flex: 2;
+  min-width: 210px;
+}
+.nf-bar i {
+  display: block;
+  height: 6px;
+  border-radius: 4px;
+  background: #267a67;
+  margin: 4px 0;
+}
+.nf-bar i + i {
+  background: #d88051;
+}
+.nf-preview {
+  max-height: 320px;
+  overflow: auto;
+}
+.nf article div {
+  min-width: 135px;
+}
+.nf label {
+  font-size: 16px;
+}
+@media (max-width: 620px) {
+  .nf-hero {
+    grid-template-columns: 1fr;
+    padding: 20px;
+    gap: 12px;
+  }
+  .nf-hero > div + div {
+    border-left: none;
+    border-top: 1px solid #ffffff45;
+    padding: 12px 0 0;
+  }
+  .nf article > div:first-child {
+    width: 100%;
+  }
+  .nf header label {
+    width: 100%;
+  }
+  .nf header button {
+    flex: auto;
+    font-size: 14px;
+    padding: 8px 4px;
+  }
+  .nf-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .nf-grid div {
+    padding: 10px;
+    font-size: 13px;
+    min-width: 0;
+  }
+  .nf-grid div:last-child {
+    grid-column: 1/-1;
+  }
+  .nf-grid strong {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+}

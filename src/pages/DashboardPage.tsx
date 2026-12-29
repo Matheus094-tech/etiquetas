@@ -25,6 +25,7 @@ function Dashboard({ houseId, name }: { houseId: string; name: string }) {
           <h2>{name}</h2>
           <p>Veja rapidamente o que já temos e o que precisa de atenção.</p>
         </div>
+        <Link className="casa-primary casa-button-link" to="/financas">Finanças →</Link>
         <Link className="casa-primary casa-button-link" to="/estoque">Consultar estoque →</Link>
       </div>
       {loading && <p className="casa-hint">Carregando sua Casa…</p>}

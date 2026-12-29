@@ -6,6 +6,7 @@ const homeLinks = [
   { to: "/estoque", label: "Estoque", end: false },
   { to: "/locais", label: "Armários", end: false },
   { to: "/etiquetas", label: "Etiquetas", end: false },
+  { to: "/financas", label: "Finanças", end: false },
   { to: "/configuracoes", label: "Configurações", end: false },
 ];
 export function AppShell({ homeMode = false }: { homeMode?: boolean }) {
