@@ -226,3 +226,6 @@
     overflow-wrap: anywhere;
   }
 }
+.nf nav { flex-wrap: wrap; }
+.nf nav button { flex: 1 0 auto; }
+@media (max-width:620px) { .nf nav button { padding: 9px 12px; font-size: 15px; } }
