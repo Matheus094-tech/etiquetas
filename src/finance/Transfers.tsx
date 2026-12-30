@@ -2,8 +2,9 @@ import { useState } from "react";
 import { accountBalance, signedCents, type Account } from "./accounts";
 import { format as money, dateBR, cash, type Entry } from "./flow";
 import { NexoIcon } from "../app/AppShell";
+import { QuickDialog } from "./QuickActions";
 
-type Props={accounts:Account[];data:Entry[];today:string;busy:boolean;onRegister:(from:string,to:string,amount:number,date:string,description:string)=>void;onCancel:(e:Entry)=>void};
+type Props={accounts:Account[];data:Entry[];today:string;busy:boolean;onRegister:(from:string,to:string,amount:number,date:string,description:string)=>Promise<boolean>;onCancel:(e:Entry)=>void};
 export function Transfers({accounts,data,today,busy,onRegister,onCancel}:Props) {
   const [open,setOpen]=useState(false),[from,setFrom]=useState(""),[to,setTo]=useState(""),[value,setValue]=useState(""),[error,setError]=useState("");
   const source=accounts.find(a=>a.id===from),destination=accounts.find(a=>a.id===to);
@@ -15,13 +16,13 @@ export function Transfers({accounts,data,today,busy,onRegister,onCancel}:Props) 
   return <section className="nf-transfer-section">
     <button className="nf-transfer-trigger" onClick={()=>{setOpen(v=>!v);setError("");}} aria-expanded={open} disabled={busy||accounts.length<2}><NexoIcon name="arrow"/> Transferir entre contas</button>
     {accounts.length<2&&<p>Cadastre pelo menos duas contas neste livro para registrar transferências.</p>}
-    {open&&<form className="nf-transfer-form" onSubmit={e=>{
+    {open&&<QuickDialog title="Registrar transferência" busy={busy} onClose={()=>setOpen(false)}><form className="nf-quick-form" onSubmit={async e=>{
       e.preventDefault();setError("");
       try {
         if(!source||!destination||from===to)throw new RangeError("Escolha duas contas diferentes.");
         const f=new FormData(e.currentTarget), cents=signedCents(value);
         if(cents<=0)throw new RangeError("Informe um valor positivo.");
-        onRegister(from,to,cents,String(f.get("date")),String(f.get("description")||""));
+        if(await onRegister(from,to,cents,String(f.get("date")),String(f.get("description")||""))){setOpen(false);setFrom("");setTo("");setValue("");}else setError("Não foi possível salvar. Confira os dados antes de repetir.");
       } catch(err){setError(err instanceof Error?err.message:"Confira os dados.");}
     }}>
       <label>Conta de origem<select name="from" value={from} onChange={e=>{setFrom(e.target.value);if(e.target.value===to)setTo("");}} required><option value="">Selecione</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
@@ -34,7 +35,7 @@ export function Transfers({accounts,data,today,busy,onRegister,onCancel}:Props) 
       <p className="nf-transfer-note">Registre somente transferências já realizadas. Não registre novamente se os saldos já incluem essa movimentação. O Nexo não envia dinheiro nem inicia Pix.</p>
       <button disabled={busy}>Confirmar transferência</button>
       <button type="button" className="nf-transfer-back" disabled={busy} onClick={()=>setOpen(false)}>Voltar</button>
-    </form>}
+    </form></QuickDialog>}
     {transfers.length>0&&<details className="nf-transfer-history"><summary>Histórico de transferências ({transfers.filter(r=>r.status==="posted").length})</summary>{transfers.map(r=><article key={r.id}><div><b>{name(r.account_id)} → {name(r.destination_account_id)}</b><small>{dateBR(r.paid_on??r.due_on)} · {r.description}{r.status==="cancelled"?" · Cancelada":r.status==="planned"?" · Prevista":""}</small></div><strong>{money(r.amount_cents)}</strong>{r.status==="posted"&&<button type="button" disabled={busy} onClick={()=>onCancel(r)}>Cancelar registro</button>}</article>)}</details>}
   </section>;
 }

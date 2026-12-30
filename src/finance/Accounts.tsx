@@ -4,7 +4,7 @@ import {cash,dateBR,format as money,type Entry} from "./flow";
 import {Transfers} from "./Transfers";
 import {NexoIcon} from "../app/AppShell";
 
-type Props={accounts:Account[];data:Entry[];today:string;busy:boolean;onAdjust:(account:Account,target:number,limit:number|null)=>void;onCreate:(name:string,kind:Account["kind"],balance:number,limit:number|null)=>void;onAgenda:()=>void;onPost:(entry:Entry,account:string|null,date:string)=>void;onNew:()=>void;onTransfer:(from:string,to:string,amount:number,date:string,description:string)=>void;onCancelTransfer:(entry:Entry)=>void;};
+type Props={accounts:Account[];data:Entry[];today:string;busy:boolean;onAdjust:(account:Account,target:number,limit:number|null)=>void;onCreate:(name:string,kind:Account["kind"],balance:number,limit:number|null)=>void;onAgenda:()=>void;onPost:(entry:Entry)=>void;onNew:(kind:"expense"|"income")=>void;onTransfer:(from:string,to:string,amount:number,date:string,description:string)=>Promise<boolean>;onCancelTransfer:(entry:Entry)=>void;};
 const inputMoney=(n:number)=> (n/100).toFixed(2).replace(".",",");
 const limitValue=(v:FormDataEntryValue|null)=>{const value=String(v??"").trim();if(!value)return null;const n=signedCents(value);if(n<0)throw new RangeError("O limite não pode ser negativo.");return n;};
 export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onAgenda,onPost,onNew,onTransfer,onCancelTransfer}:Props) {
@@ -12,13 +12,12 @@ export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onA
   const bankBalance=s.items.filter(a=>a.kind!=="investment").reduce((n,a)=>n+a.balance,0);
   const [editing,edit]=useState<string|null>(null);
   const [error,show]=useState("");
-  const [paying,setPaying]=useState<string|null>(null);
   const [expanded,setExpanded]=useState(false);
   const actual=data.filter(r=>r.notes===cash&&r.status==="posted").sort((a,b)=>(b.paid_on??b.due_on).localeCompare(a.paid_on??a.due_on)).slice(0,5);
 
   return <>
     <section className="nf-balance-home">
-      <div className="nf-balance-top"><div><small>Saldo líquido registrado</small><strong className={s.total<0?"nf-balance-negative":""}>{money(s.total)}</strong><span>Contas e reservas, descontando o saldo negativo. Sem crédito disponível ou receitas futuras.</span></div><NexoIcon name="wallet" size={28}/></div>
+      <div className="nf-balance-top"><div><small>Saldo líquido registrado</small><strong className={s.total<0?"nf-balance-negative":""}>{money(s.total)}</strong><span>Dinheiro em contas e reservas, sem limites de crédito.</span></div><NexoIcon name="wallet" size={28}/></div>
       <div className="nf-balance-breakdown">
         <div><small>Em conta</small><b>{money(bankBalance)}</b></div>
         <div><small>Nos cofrinhos</small><b>{money(s.reserve)}</b></div>
@@ -26,7 +25,7 @@ export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onA
       </div>
       {s.unassigned!==0&&<p>Atenção: {money(s.unassigned)} em movimentos sem conta vinculada.</p>}
     </section>
-    <div className="nf-home-actions"><button onClick={onNew} disabled={busy}><NexoIcon name="plus"/> Novo lançamento</button><Transfers accounts={accounts} data={data} today={today} busy={busy} onRegister={onTransfer} onCancel={onCancelTransfer}/></div>
+    <div className="nf-home-actions"><button onClick={()=>onNew("expense")} disabled={busy}><span className="nf-action-icon">−</span> Despesa</button><button onClick={()=>onNew("income")} disabled={busy}><span className="nf-action-icon">+</span> Receita</button><Transfers accounts={accounts} data={data} today={today} busy={busy} onRegister={onTransfer} onCancel={onCancelTransfer}/></div>
     <section className="nf-window">
       <div className="nf-subheading"><div><h3>Próximos 14 dias</h3><p>Até {dateBR(window.through)} · inclui atrasos</p></div><button onClick={()=>onAgenda()}>Agenda completa</button></div>
       <div className="nf-window-totals">
@@ -40,12 +39,7 @@ export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onA
           <span className={"nf-entry-icon "+(r.kind==="expense"?"nf-entry-out":"nf-entry-in")}><NexoIcon name="arrow" size={18}/></span>
           <div className="nf-entry-title"><b>{r.description}</b><small>{dateBR(r.due_on)}{r.due_on<today?" · Atrasado":r.due_on===today?" · Hoje":""}</small></div>
           <strong className={r.kind==="expense"?"neg":"pos"}>{r.kind==="expense"?"−":"+"}{money(r.amount_cents)}</strong>
-          <button disabled={busy} onClick={()=>setPaying(paying===r.id?null:r.id)} aria-label={(r.kind==="expense"?"Registrar pagamento de ":"Registrar recebimento de ")+r.description}>{r.kind==="expense"?"Paguei":"Recebi"}</button>
-          {paying===r.id&&<form className="nf-quick-pay" onSubmit={ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget);onPost(r,f.get("account")==="unassigned"?null:String(f.get("account")),String(f.get("date")));}}>
-            <label>Data de realização<input type="date" name="date" defaultValue={today} max={today} required/></label>
-            <label>Conta utilizada<select name="account" required defaultValue={r.account_id??(accounts.length===0?"unassigned":"")}><option value="" disabled>Selecione a conta</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}<option value="unassigned">Outra conta / sem vínculo</option></select></label>
-            <p>Confirme somente se o dinheiro já saiu ou entrou.</p><button disabled={busy}>Confirmar baixa</button><button type="button" onClick={()=>setPaying(null)}>Voltar</button>
-          </form>}
+          <button disabled={busy} onClick={()=>onPost(r)} aria-label={(r.kind==="expense"?"Registrar pagamento de ":"Registrar recebimento de ")+r.description}>{r.kind==="expense"?"Paguei":"Recebi"}</button>
         </article>)}
         {window.expenses.length+window.incomes.length===0&&<p>Nenhum lançamento previsto neste período.</p>}
       </div>

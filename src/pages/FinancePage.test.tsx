@@ -27,6 +27,7 @@ test("somente os livros permitidos e lançamento no compartilhado", async () => 
   render(<FinancePage />);
   await screen.findByText("Saldo líquido registrado");
   fireEvent.click(screen.getByText("Agenda"));
+  fireEvent.click(await screen.findByText("Novo lançamento"));
   await screen.findByText("Adicionar à Casa");
   const select = screen.getByLabelText("Visibilidade") as HTMLSelectElement;
   expect(select.options.length).toBe(2);
@@ -34,15 +35,17 @@ test("somente os livros permitidos e lançamento no compartilhado", async () => 
   fireEvent.change(select, { target: { value: "p" } });
   await screen.findByText("Saldo líquido registrado");
   fireEvent.click(screen.getByText("Agenda"));
+  fireEvent.click(await screen.findByText("Novo lançamento"));
   await screen.findByText("Adicionar ao pessoal");
   fireEvent.change(select, { target: { value: "s" } });
   await screen.findByText("Saldo líquido registrado");
   fireEvent.click(screen.getByText("Agenda"));
+  fireEvent.click(await screen.findByText("Novo lançamento"));
   await screen.findByText("Adicionar à Casa");
   fireEvent.change(screen.getByLabelText("Descrição"), {
     target: { value: "Energia" },
   });
-  fireEvent.change(screen.getByLabelText("Valor por mês (R$)"), {
+  fireEvent.change(screen.getByLabelText("Valor (R$)"), {
     target: { value: "115,10" },
   });
   fireEvent.click(screen.getByText("Adicionar à Casa"));
@@ -67,7 +70,9 @@ test("simulação não lança crédito antes da confirmação", async () => {
   render(<FinancePage />);
   await screen.findByText("Saldo líquido registrado");
   fireEvent.click(screen.getByText("Agenda"));
+  fireEvent.click(await screen.findByText("Novo lançamento"));
   await screen.findByText("Adicionar ao pessoal");
+  fireEvent.click(screen.getByLabelText("Fechar"));
   fireEvent.click(screen.getByText("Empréstimos"));
   for (const [label, value] of Object.entries({
     Contrato: "Teste",
@@ -128,5 +133,23 @@ test("baixa da tela inicial confirma conta e data, sem disparar antes da confirm
  fireEvent.change(screen.getByLabelText("Data de realização"),{target:{value:"2026-01-01"}});
  fireEvent.click(screen.getByText("Confirmar baixa"));
  await waitFor(()=>expect(api).toHaveBeenCalledWith("PATCH",expect.stringContaining("id=eq.bill&status=eq.planned"),{status:"posted",paid_on:"2026-01-01",account_id:"bank"}));
+ cleanup();
+});
+
+test("despesa na tela inicial registra sem navegar e transferência não vira despesa",async()=>{
+ const api=vi.mocked(apiRequest);
+ api.mockReset().mockImplementation(async(_method,path)=>{
+  if(path.startsWith("finance_ledgers"))return [{id:"s",scope:"shared"}] as never;
+  if(path.startsWith("finance_accounts"))return [{id:"bank",name:"Banco teste",kind:"bank",initial_balance_cents:200000}] as never;
+  return [] as never;
+ });
+ render(<FinancePage/>);
+ fireEvent.click(await screen.findByRole("button",{name:"− Despesa"}));
+ expect(screen.getByRole("button",{name:"Hoje"}).getAttribute("aria-pressed")).toBe("true");
+ fireEvent.change(screen.getByLabelText("Descrição"),{target:{value:"Café"}});
+ fireEvent.change(screen.getByLabelText("Valor (R$)"),{target:{value:"15,90"}});
+ fireEvent.click(screen.getByText("Registrar despesa"));
+ await waitFor(()=>expect(api).toHaveBeenCalledWith("POST","finance_transactions",[expect.objectContaining({kind:"expense",status:"posted",account_id:"bank",amount_cents:1590})]));
+ expect(await screen.findByRole("status")).toBeTruthy();
  cleanup();
 });
