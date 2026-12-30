@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth, useHouse } from "../app/CasaProviders";
-import { createInvite } from "../lib/casaApi";
+import { changePassword, createInvite } from "../lib/casaApi";
 import { displayUsername } from "../lib/householdUsers";
 
 export function SettingsPage() {
@@ -10,6 +10,8 @@ export function SettingsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
   const houseId = house?.id ?? "";
   if (!house) return null;
 
@@ -66,7 +68,23 @@ export function SettingsPage() {
       </div>
       <div className="casa-panel">
         <h3>Segurança da conta</h3>
-        <p className="casa-hint">A alteração de senha será habilitada depois da homologação do Neon Auth. Não reutilize senhas temporárias de testes em outros serviços.</p>
+        <p className="casa-hint">Troque a senha temporária antes de cadastrar dados reais. Você precisará entrar novamente após salvar.</p>
+        <form className="casa-form" style={{marginTop: "1rem"}} onSubmit={async event => {
+          event.preventDefault();
+          const f = new FormData(event.currentTarget);
+          const next = String(f.get("next"));
+          if (next !== f.get("confirm")) {setPasswordError("As senhas novas devem ser iguais.");return;}
+          setPasswordError("");setChanging(true);
+          try {await changePassword(String(f.get("current")), next);}
+          catch (error) {setPasswordError(error instanceof Error ? error.message : "Não foi possível alterar a senha.");}
+          finally {setChanging(false);}
+        }}>
+          <label>Senha atual<input required type="password" name="current" autoComplete="current-password"/></label>
+          <label>Nova senha<input required type="password" name="next" minLength={12} maxLength={128} autoComplete="new-password" placeholder="Pelo menos 12 caracteres"/></label>
+          <label>Confirmar nova senha<input required type="password" name="confirm" minLength={12} maxLength={128} autoComplete="new-password"/></label>
+          {passwordError && <p className="casa-alert casa-alert--error" role="alert">{passwordError}</p>}
+          <button className="casa-primary" disabled={changing}>{changing ? "Alterando…" : "Alterar senha"}</button>
+        </form>
       </div>
       {error && <p className="casa-alert casa-alert--error" role="alert">{error}</p>}
       {message && <p className="casa-alert casa-alert--success" role="status">{message}</p>}

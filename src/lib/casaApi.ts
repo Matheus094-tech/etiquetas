@@ -174,12 +174,21 @@ export async function logout() {
   try { await client.auth.signOut(); }
   finally { setSession(null); }
 }
-/** Com identidades técnicas sem e-mail real, a recuperação precisa de fluxo
- * administrativo no Neon Auth. Não oferecer alteração local insegura.
- */
-export async function changePassword(_currentPassword: string, _nextPassword: string): Promise<void> {
-  void _currentPassword; void _nextPassword;
-  throw new Error("Troca de senha ainda indisponível no Neon. Solicite uma redefinição administrativa.");
+/** Alteração na conta autenticada, sem armazenar a senha no aplicativo. */
+export async function changePassword(currentPassword: string, nextPassword: string): Promise<void> {
+  if (!session) throw new Error("Entre na sua conta novamente.");
+  if (nextPassword.length < 12 || nextPassword === currentPassword) throw new Error("Escolha uma senha nova com pelo menos 12 caracteres.");
+  const response = await fetch(AUTH_URL + "/change-password", {
+    method: "POST", credentials: "include", cache: "no-store",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({currentPassword, newPassword: nextPassword, revokeOtherSessions: true}),
+  });
+  if (!response.ok) {
+    if (response.status === 404 || response.status === 405) throw new Error("A troca de senha ainda não está disponível neste ambiente.");
+    throw new Error("Não foi possível alterar. Confira a senha atual e tente novamente.");
+  }
+  // Encerra também a sessão atual para exigir entrada com a nova senha.
+  try { await logout(); } catch { setSession(null); }
 }
 async function token(): Promise<string> {
   if (session && session.expires_at > Date.now() + 30_000) return session.access_token;

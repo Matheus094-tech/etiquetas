@@ -330,6 +330,8 @@ export function ImportPlan({
 }) {
   const [list, set] = useState<Entry[]>([]);
   const [message, show] = useState("");
+  const dates = list.map(r => r.due_on).sort();
+  const total = (book: string, kind: string) => list.filter(r => r.notes === book && r.kind === kind).reduce((n,r) => n + r.amount_cents, 0);
   return (
     <details>
       <summary>Importar plano do Casa Nexo</summary>
@@ -372,6 +374,11 @@ export function ImportPlan({
       <p>{message}</p>
       {!!list.length && (
         <>
+          <p><strong>{dateBR(dates[0])} a {dateBR(dates[dates.length-1])}</strong> · {list.filter(r=>r.status==="planned").length} previstos e {list.filter(r=>r.status==="posted").length} realizados.</p>
+          <div className="nf-grid">
+            {[cash, "nexo.food.v1"].map(book=><div key={book}>{book===cash?"Dinheiro":"VA/VR"}<strong>+ {money(total(book,"income"))}</strong><span>− {money(total(book,"expense"))}</span></div>)}
+          </div>
+          <p className="nf-coverage">Confira o saldo inicial, as estimativas e possíveis duplicidades antes de importar. Nenhum empréstimo solicitado deve ser tratado como recebido sem confirmação.</p>
           <div className="nf-preview">
             {list.map((r) => (
               <article key={r.id}>

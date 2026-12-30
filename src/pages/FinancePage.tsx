@@ -11,6 +11,8 @@ import {
 } from "../finance/flow";
 import { Overview, Months, Simulator, ImportPlan } from "../finance/Planning";
 import { invoice } from "../finance/flow";
+import { WeekInsights, CardOverview, PurchaseSimulator } from "../finance/Insights";
+import { summarize, cardGroups } from "../finance/insights";
 import "./finance.css";
 import { NexoIcon } from "../app/AppShell";
 
@@ -62,7 +64,7 @@ function Books({ house, user }: { house: string; user: string }) {
         );
         set(visible);
         pick(
-          visible.find((b) => b.scope === "personal")?.id ||
+          visible.find((b) => b.scope === "shared")?.id ||
             visible[0]?.id ||
             "",
         );
@@ -126,6 +128,9 @@ function Panel({
   const [version, reload] = useState(0);
   const [tab, open] = useState("Agenda");
   const [book, choose] = useState(cash);
+  const [selectedCard, pickCard] = useState("");
+  const [editing, edit] = useState<string | null>(null);
+  const [query, search] = useState("");
   const today = now();
   const [end, until] = useState(monthDate(today, 1));
   const filter =
@@ -222,8 +227,35 @@ function Panel({
     });
   }
   const p = flow(data ?? [], today, end, book);
+  const coverage = summarize(data ?? [],today,book).last;
+  const card = cardGroups(data ?? [],today).find(c=>c.name===selectedCard);
   const matches = (e: Entry) =>
-    tab !== "Cartões" || e.description.startsWith(invoice);
+    (tab !== "Cartões" || (e.description.startsWith(invoice) && (!selectedCard || card?.pending.some(r=>r.id===e.id) || e.description.slice(invoice.length).replace(/ · \d+\/\d+$/,"").trim()===selectedCard))) &&
+    (!query.trim() || e.description.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")));
+  function update(e: Entry, f: FormData) {
+    void save(async()=>{
+      const description=String(f.get("description")).trim();
+      const date=String(f.get("date"));
+      if (!description||!date||(e.status==="posted"&&date>today))throw new RangeError("Confira a descrição e a data.");
+      let amount:number;
+      try {amount=cents(String(f.get("amount")));} catch {throw new RangeError("Informe um valor positivo válido.");}
+      const result=await apiRequest<Entry[]>("PATCH","finance_transactions?"+filter+"&id=eq."+e.id+"&status=eq."+e.status,{
+        description:(e.description.startsWith(invoice)&&!description.startsWith(invoice)?invoice:"")+description,
+        amount_cents:amount,due_on:date,occurred_on:date,
+      });
+      if(result.length!==1)throw Error();
+      edit(null);
+    });
+  }
+  function editor(e:Entry) {
+    return editing===e.id && <form className="nf-edit" onSubmit={event=>{event.preventDefault();update(e,new FormData(event.currentTarget));}}>
+      <label>Descrição do lançamento<input name="description" defaultValue={e.description} required maxLength={190}/></label>
+      <label>Valor (R$)<input name="amount" defaultValue={(Number(e.amount_cents)/100).toFixed(2).replace(".",",")} inputMode="decimal" required/></label>
+      <label>Vencimento<input name="date" type="date" defaultValue={e.due_on} required/></label>
+      <button disabled={busy}>Salvar alteração</button>
+      <button type="button" onClick={()=>edit(null)} disabled={busy}>Voltar</button>
+    </form>;
+  }
   const pending = p.rows.filter(matches);
   const done = data
     ?.filter((e) => matches(e) && e.notes === book && e.status === "posted")
@@ -246,6 +278,7 @@ function Panel({
             onClick={() => {
               open(t);
               choose(t === "VA e VR" ? food : cash);
+              pickCard(""); edit(null); search("");
             }}
           >
             <NexoIcon name={icon} size={18}/>{t}
@@ -280,8 +313,14 @@ function Panel({
                 </button>
               ))}
             </div>
+            <div className="nf-year-options">
+              {[Number(today.slice(0,4)),Number(today.slice(0,4))+1,Number(today.slice(0,4))+2].map(y=><button key={y} aria-pressed={end===y+"-12-31"} onClick={()=>until(y+"-12-31")}>{y}</button>)}
+            </div>
           </div>
           <Overview p={p} today={today} end={end} benefits={book === food} />
+          {(!coverage || end>coverage) && <p className="nf-coverage">Última previsão cadastrada: {coverage?br(coverage):"nenhuma"}. O saldo projetado não inclui contas e receitas ainda não registradas.</p>}
+          {tab==="Agenda" && <><WeekInsights data={data} today={today} book={book}/>{book===cash && <PurchaseSimulator key={ledger+end} data={data} today={today} end={end}/>}</>}
+          {tab==="Cartões" && <CardOverview data={data} today={today} selected={selectedCard} onPick={pickCard}/>}
           {tab === "Por mês" ? (
             <Months p={p} today={today} end={end} />
           ) : tab === "Empréstimos" ? (
@@ -409,7 +448,8 @@ function Panel({
                 />
               )}
               <section className="nf-pending">
-                <div className="nf-subheading"><div><h3>Próximos lançamentos</h3><p>Até {br(end)}</p></div><span>{pending.length} pendências</span></div>
+                <div className="nf-subheading"><div><h3>{selectedCard||"Próximos lançamentos"}</h3><p>Até {br(end)}</p></div><span>{pending.length} pendências</span></div>
+                <label className="nf-search-label">Buscar lançamento<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Descrição, cartão ou conta"/></label>
                 {!pending.length && <div className="nf-empty"><NexoIcon name="calendar" size={28}/><b>Nenhuma pendência neste período.</b><span>Adicione ou importe lançamentos para acompanhar os vencimentos.</span></div>}
                 {pending.map((e) => (
                   <article key={e.id} className="nf-entry">
@@ -420,8 +460,10 @@ function Panel({
                     </div>
                     <div className="nf-entry-actions">
                       <button disabled={busy} onClick={() => change(e, "posted")}>{e.kind === "expense" ? "Paguei" : "Recebi"}</button>
+                      <button disabled={busy} onClick={() => edit(editing===e.id?null:e.id)}>Editar</button>
                       <button disabled={busy} onClick={() => change(e, "cancelled")}>Cancelar</button>
                     </div>
+                    {editor(e)}
                   </article>
                 ))}
               </section>
@@ -436,12 +478,9 @@ function Panel({
                         {reais(e.amount_cents)}
                       </b>
                     </div>
-                    <button
-                      disabled={busy}
-                      onClick={() => change(e, "planned")}
-                    >
-                      Reabrir
-                    </button>
+                    <button disabled={busy} onClick={() => edit(editing===e.id?null:e.id)}>Editar</button>
+                    <button disabled={busy} onClick={() => change(e, "planned")}>Reabrir</button>
+                    {editor(e)}
                   </article>
                 ))}
               </details>

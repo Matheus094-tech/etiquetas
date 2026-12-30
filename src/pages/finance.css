@@ -130,3 +130,44 @@
 @media(max-width:350px) { .nf-heading {flex-wrap:wrap;} .nf-book-picker {max-width:100%; width:100%;} }
 .nf .nf-alert {color:#8a4720;}
 @media(max-width:350px) { .nf nav button {font-size:.56rem;} }
+.nf-year-options {display:flex;gap:5px;}
+.nf .nf-year-options button {font-size:.78rem;min-height:38px;padding:8px 12px;}
+.nf .nf-year-options button[aria-pressed=true]{background:#dfeedd;color:#1d4f35;border-color:#b8d1b5;}
+.nf-coverage {border-left:3px solid #adbdad;background:#eaf0e6;border-radius:5px;padding:8px 12px;font-size:.78rem!important;}
+.nf-insights {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.nf-insight {display:flex;align-items:flex-start;gap:10px;padding:15px;background:#fff;border:1px solid #e0e7dd;border-radius:16px;min-width:0;}
+.nf-insight-icon {display:grid;place-items:center;border-radius:12px;background:#f5ede1;color:#956647;width:38px;height:38px;flex:none;}
+.nf-insight-in {background:#e4efdd;color:#377047;}
+.nf-insight div {min-width:0;}
+.nf-insight small {font-size:.76rem;color:#617365;display:block;}
+.nf-insight strong {font-size:1.28rem;display:block;letter-spacing:-.045em;color:#244c36;overflow-wrap:anywhere;}
+.nf-insight p {font-size:.72rem;}
+.nf-insight-warning {grid-column:1/-1;background:#fff4e4;border-color:#edd6bc;color:#945426;}
+.nf-insight-warning strong {color:#a54a39;}
+.nf-card-overview {background:#fff;border-radius:16px;border:1px solid #e0e7dd;padding:16px;}
+.nf-card-total {background:#173e30;color:white;padding:18px;border-radius:15px;margin:12px 0;}
+.nf-card-total small {display:block;color:#d1e4d0;font-size:.78rem;}
+.nf-card-total strong {font-size:1.8rem;letter-spacing:-.045em;}
+.nf-cards-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;}
+.nf .nf-credit-card {text-align:left;display:flex;flex-direction:column;gap:6px;padding:13px;min-height:135px;border:1px solid #dae5d5;}
+.nf .nf-credit-card[aria-pressed=true] {background:#e7f0e1;border-color:#8bae8b;}
+.nf-credit-card > span:first-child {display:flex;align-items:center;gap:5px;min-width:0;}
+.nf-credit-card > span:first-child svg {flex:none;color:#377047;}
+.nf-credit-card small {color:#637568;font-size:.73rem;font-weight:500;}
+.nf-credit-card strong {font-size:1.16rem;letter-spacing:-.045em;color:#244c36;}
+.nf-card-foot {display:flex;justify-content:space-between;gap:5px;width:100%;border-top:1px solid #dce5d8;padding-top:6px;color:#607367;font-size:.69rem;flex-wrap:wrap;margin-top:auto;}
+.nf-hint {font-size:.78rem!important;}
+.nf-search-label {margin:0 0 12px;}
+.nf .nf-edit {width:100%;margin-top:10px;padding:12px;background:#f7f9f5;}
+.nf-simulation-result {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px;background:#edf4e8;border-radius:12px;margin-top:12px;}
+.nf-simulation-result small {font-size:.75rem;color:#65766a;display:block;}
+.nf-simulation-result strong {font-size:1.06rem;overflow-wrap:anywhere;}
+.nf-simulation-result p {grid-column:1/-1;}
+@media(max-width:620px) {
+ .nf-period .nf-year-options button {flex:1;}
+ .nf-insights {grid-template-columns:1fr;}
+ .nf-cards-grid {grid-template-columns:1fr 1fr;}
+ .nf-credit-card strong {font-size:1.03rem;}
+ .nf-simulation-result {grid-template-columns:1fr 1fr;}
+}
+@media(min-width:621px) and (max-width:1150px) {.nf-period {flex-wrap:wrap;}}
