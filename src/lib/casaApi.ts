@@ -120,6 +120,22 @@ export async function lookupHouseholdEmail(input: string): Promise<string> {
   }
   return data.toLowerCase();
 }
+export async function checkFirstAccessCode(input: string, code: string): Promise<boolean> {
+  const username = normalizeHouseholdUsername(input);
+  if (!["matheus", "stephany"].includes(username) || !code.trim() || code.length > 128) return false;
+  const { data, error } = await client.rpc("check_household_activation", { p_username: username, p_code: code.trim() });
+  if (error) throw new Error("Não foi possível verificar o primeiro acesso. Tente novamente.");
+  return data === true;
+}
+
+export type PasswordAccessState = "ready" | "change_required" | "reauth_required";
+export async function getPasswordAccessState(): Promise<PasswordAccessState> {
+  const status = await apiRequest<unknown>("POST", "rpc/password_access_state", {});
+  if (status !== "ready" && status !== "change_required" && status !== "reauth_required")
+    throw new Error("Não foi possível verificar a segurança da conta.");
+  return status;
+}
+
 export async function loginHousehold(input: string, password: string) {
   const email = await lookupHouseholdEmail(input);
   await login(email, password);
@@ -129,9 +145,11 @@ export async function loginHousehold(input: string, password: string) {
 export async function activateHouseholdAccount(input: string, code: string, password: string) {
   const username = normalizeHouseholdUsername(input);
   if (!["matheus", "stephany"].includes(username)) throw new Error("Morador inválido.");
-  if (password.length < 8) throw new Error("Use uma senha com pelo menos 8 caracteres.");
+  if (password.length < 12 || password.length > 128) throw new Error("Use uma senha de 12 a 128 caracteres.");
   const cleanCode = code.trim();
   if (!cleanCode || cleanCode.length > 128) throw new Error("Código de ativação inválido.");
+  if (password === cleanCode) throw new Error("A nova senha deve ser diferente da provisória.");
+  if (!await checkFirstAccessCode(username, cleanCode)) throw new Error("Senha provisória inválida, utilizada ou expirada.");
   const email = await activationEmail(username, cleanCode);
   // A senha é enviada somente ao Neon Auth, nunca à nossa API própria.
   const { error } = await client.auth.signUp({
@@ -177,7 +195,7 @@ export async function logout() {
 /** Alteração na conta autenticada, sem armazenar a senha no aplicativo. */
 export async function changePassword(currentPassword: string, nextPassword: string): Promise<void> {
   if (!session) throw new Error("Entre na sua conta novamente.");
-  if (nextPassword.length < 12 || nextPassword === currentPassword) throw new Error("Escolha uma senha nova com pelo menos 12 caracteres.");
+  if (nextPassword.length < 12 || nextPassword.length > 128 || nextPassword === currentPassword) throw new Error("Escolha uma senha nova com pelo menos 12 caracteres.");
   const response = await fetch(AUTH_URL + "/change-password", {
     method: "POST", credentials: "include", cache: "no-store",
     headers: {"Content-Type": "application/json"},
