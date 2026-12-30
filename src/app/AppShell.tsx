@@ -43,7 +43,7 @@ export function AppShell({ homeMode = false }: { homeMode?: boolean }) {
           <NavLink className="shell__brand" to={homeMode ? "/" : "/etiquetas"} aria-label="Casa Nexo, início"><NexoBrand /></NavLink>
           <nav className="shell__nav" aria-label="Seções do Casa Nexo">
             {links.map(({ to, label, short, icon, end }) => (
-              <NavLink key={to} to={to} end={end} title={label}
+              <NavLink key={to} to={to} end={end} title={label} aria-label={label}
                 className={({ isActive }) =>
                   `shell__nav-link${isActive ? " shell__nav-link--active" : ""}`
                 }><NexoIcon name={icon} /><span className="shell__nav-label">{label}</span><span className="shell__nav-short">{short}</span></NavLink>

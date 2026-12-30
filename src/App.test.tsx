@@ -1,7 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "./App";
+
+// Keep the legacy labels path independent of a developer's Neon environment.
+vi.mock("./lib/casaApi", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./lib/casaApi")>(),
+  casaConfigured: false,
+}));
 
 function renderAt(path: string) {
   return render(
@@ -15,7 +21,7 @@ describe("App routing and shell", () => {
   it("renders the Casa Nexo shell and the Etiquetas section at /etiquetas", () => {
     renderAt("/etiquetas");
 
-    expect(screen.getByRole("heading", { level: 1, name: "Casa Nexo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Casa Nexo, início" })).toBeInTheDocument();
 
     const nav = screen.getByRole("navigation", { name: "Seções do Casa Nexo" });
     const activeLink = within(nav).getByRole("link", { name: "Etiquetas" });
@@ -28,7 +34,7 @@ describe("App routing and shell", () => {
   it("redirects / to /etiquetas", () => {
     renderAt("/");
 
-    expect(screen.getByRole("heading", { level: 1, name: "Casa Nexo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Casa Nexo, início" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Etiquetas" })).toBeInTheDocument();
   });
 
