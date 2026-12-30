@@ -14,6 +14,7 @@ import { invoice } from "../finance/flow";
 import { WeekInsights, CardOverview, PurchaseSimulator } from "../finance/Insights";
 import { summarize, cardGroups, cardName } from "../finance/insights";
 import { AccountsOverview } from "../finance/Accounts";
+import { BankConnection } from "../finance/BankConnection";
 import { accountBalance, withOpeningBalances, transferEntry, type Account } from "../finance/accounts";
 import "./finance.css";
 import { NexoIcon } from "../app/AppShell";
@@ -111,6 +112,7 @@ function Books({ house, user }: { house: string; user: string }) {
         house={house}
         ledger={id}
         shared={books.find((b) => b.id === id)?.scope === "shared"}
+        user={user}
       />
     </section>
   );
@@ -120,7 +122,9 @@ function Panel({
   house,
   ledger,
   shared,
+  user,
 }: {
+  user: string;
   house: string;
   ledger: string;
   shared: boolean;
@@ -325,6 +329,7 @@ function Panel({
       </nav>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Carregando lançamentos…</p>}
+      {!shared && tab==="Hoje" && <BankConnection ledger={ledger} user={user}/>}
       {data && tab==="Hoje" && <AccountsOverview accounts={accounts} data={data} today={today} busy={busy} onAdjust={adjustAccount} onCreate={createAccount} onTransfer={registerTransfer} onCancelTransfer={e=>change(e,"cancelled")} onAgenda={()=>{open("Agenda");choose(cash);}} onNew={()=>{open("Agenda");choose(cash);setNewOpen(true);}}/>}
       {data && tab!=="Hoje" && (
         <>

@@ -227,3 +227,11 @@
 .nf-transfer-history article small {display:block;}
 .nf-transfer-history article button {margin-left:auto;}
 @media(max-width:480px){.nf .nf-transfer-form {grid-template-columns:1fr;}}
+.nf-bank-connection{margin:1rem 0;padding:1rem;border:1px solid #dce5dd;border-radius:16px;background:#fff;color:#1e3528}
+.nf-bank-connection p{font-size:.88rem;line-height:1.5;color:#52675a;margin:.65rem 0}
+.nf-bank-connection a{color:#275b3c;font-weight:650;text-decoration:underline}
+.nf-bank-owner{display:block;overflow-wrap:anywhere;font-size:.8rem;margin-top:.6rem}
+.nf-bank-connection details{margin-top:.8rem;font-size:.85rem}
+.nf-bank-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:.8rem 0;border-top:1px solid #e2e9e3}
+.nf-bank-row small{display:block;font-size:.75rem;color:#52675a;margin-top:4px}
+.nf-bank-row strong{white-space:nowrap}

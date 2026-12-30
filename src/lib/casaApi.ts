@@ -199,6 +199,17 @@ async function token(): Promise<string> {
   setSession(next);
   return next.access_token;
 }
+export type BankSnapshot = {status:string;bankUpdatedAt?:string|null;consultedAt?:string;
+  accounts?:{id:string;name:string;subtype:string|null;balanceCents:number|null;updatedAt:string|null}[]};
+export async function getBankSnapshot(ledger:string, signal?:AbortSignal):Promise<BankSnapshot> {
+  const bearer=await token();
+  const r=await fetch("/.netlify/functions/nexo-bank?"+new URLSearchParams({ledger}),{
+    headers:{Authorization:"Bearer "+bearer},cache:"no-store",signal,
+  });
+  const body=await r.json() as BankSnapshot;
+  if(typeof body.status!=="string")throw Error("Não foi possível consultar o banco.");
+  return body;
+}
 export async function apiRequest<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown
 ): Promise<T> {
