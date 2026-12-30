@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useHouse, useAuth } from "../app/CasaProviders";
 import { apiRequest } from "../lib/casaApi";
 import {
@@ -10,7 +10,7 @@ import {
   type Entry,
 } from "../finance/flow";
 import { Overview, Months, Simulator, ImportPlan } from "../finance/Planning";
-import { invoice } from "../finance/flow";
+import { invoice, loan } from "../finance/flow";
 import { WeekInsights, CardOverview, PurchaseSimulator } from "../finance/Insights";
 import { summarize, cardGroups, cardName } from "../finance/insights";
 import { AccountsOverview } from "../finance/Accounts";
@@ -132,6 +132,7 @@ function Panel({
   const [data, set] = useState<Entry[]>();
   const [error, show] = useState("");
   const [busy, lock] = useState(false);
+  const saving = useRef(false);
   const [version, reload] = useState(0);
   const [tab, open] = useState("Hoje");
   const [accounts,setAccounts] = useState<Account[]>([]);
@@ -191,7 +192,8 @@ function Panel({
     reload((v) => v + 1);
   }
   async function save(fn: () => Promise<unknown>) {
-    if (busy) return;
+    if (saving.current) return;
+    saving.current=true;
     lock(true);
     show("");
     try {
@@ -204,13 +206,15 @@ function Panel({
           : "Confira os dados e atualize antes de repetir.",
       );
     } finally {
+      saving.current=false;
       lock(false);
     }
   }
-  function change(e: Entry, status: "posted" | "planned" | "cancelled",account?:string|null) {
+  function change(e: Entry, status: "posted" | "planned" | "cancelled",account?:string|null, paidDate=today) {
     if (status === "cancelled" && !window.confirm(e.kind === "transfer" ? "Cancelar o registro desta transferência? Isso não desfaz a transferência no banco." : "Cancelar este lançamento?"))
       return;
     void save(async () => {
+      if(status==="posted" && (!paidDate || paidDate>today))throw new RangeError("Informe uma data de realização até hoje.");
       const result = await apiRequest<Entry[]>(
         "PATCH",
         "finance_transactions?" +
@@ -219,7 +223,7 @@ function Panel({
           e.id +
           "&status=eq." +
           e.status,
-        { status, paid_on: status === "posted" ? now() : null, ...(account!==undefined?{account_id:account}:{}) },
+        { status, paid_on: status === "posted" ? paidDate : null, ...(account!==undefined?{account_id:account}:{}) },
       );
       if (result.length !== 1) throw Error();
       setPaying(null);
@@ -266,7 +270,7 @@ function Panel({
   }
   const projectionData=withOpeningBalances(accounts,data??[],today);
   const p = flow(projectionData, today, end, book);
-  const coverage = summarize(data ?? [],today,book).last;
+  const coverage = summarize((data ?? []).filter(e=>!e.description.startsWith(loan)),today,book).last;
   const card = cardGroups(data ?? [],today).find(c=>c.name===selectedCard);
   const matches = (e: Entry) =>
     e.kind!=="transfer" &&
@@ -329,8 +333,8 @@ function Panel({
       </nav>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Carregando lançamentos…</p>}
-      {!shared && tab==="Hoje" && <BankConnection ledger={ledger} user={user}/>}
-      {data && tab==="Hoje" && <AccountsOverview accounts={accounts} data={data} today={today} busy={busy} onAdjust={adjustAccount} onCreate={createAccount} onTransfer={registerTransfer} onCancelTransfer={e=>change(e,"cancelled")} onAgenda={()=>{open("Agenda");choose(cash);}} onNew={()=>{open("Agenda");choose(cash);setNewOpen(true);}}/>}
+      {import.meta.env.VITE_NEXO_BANK_ENABLED==="true" && !shared && tab==="Hoje" && <BankConnection ledger={ledger} user={user}/>}
+      {data && tab==="Hoje" && <AccountsOverview accounts={accounts} data={data} today={today} busy={busy} onAdjust={adjustAccount} onCreate={createAccount} onTransfer={registerTransfer} onCancelTransfer={e=>change(e,"cancelled")} onAgenda={()=>{open("Agenda");choose(cash);search("");setPaying(null);}} onPost={(entry,account,date)=>change(entry,"posted",account,date)} onNew={()=>{open("Agenda");choose(cash);setNewOpen(true);}}/>}
       {data && tab!=="Hoje" && (
         <>
           <div className="nf-period">
@@ -362,7 +366,7 @@ function Panel({
             </div>
           </div>
           <Overview p={p} today={today} end={end} benefits={book === food} />
-          {(!coverage || end>coverage) && <p className="nf-coverage">Última previsão cadastrada: {coverage?br(coverage):"nenhuma"}. O saldo projetado não inclui contas e receitas ainda não registradas.</p>}
+          {(!coverage || end>coverage) && <p className="nf-coverage">Última previsão de receitas e outras despesas (sem empréstimos): {coverage?br(coverage):"nenhuma"}. O saldo projetado não inclui contas e receitas ainda não registradas.</p>}
           {tab==="Agenda" && <><WeekInsights data={data} today={today} book={book}/>{book===cash && <PurchaseSimulator key={ledger+end} data={projectionData} today={today} end={end}/>}</>}
           {tab==="Cartões" && <CardOverview data={data} today={today} selected={selectedCard} onPick={pickCard}/>}
           {tab === "Por mês" ? (
@@ -495,7 +499,7 @@ function Panel({
               )}
               <section className="nf-pending">
                 <div className="nf-subheading"><div><h3>{selectedCard||"Próximos lançamentos"}</h3><p>Até {br(end)}</p></div><span>{pending.length} pendências</span></div>
-                <label className="nf-search-label">Buscar lançamento<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Descrição, cartão ou conta"/></label>
+                <label className="nf-search-label">Buscar lançamento<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Descrição ou cartão"/></label>
                 {!pending.length && <div className="nf-empty"><NexoIcon name="calendar" size={28}/><b>Nenhuma pendência neste período.</b><span>Adicione ou importe lançamentos para acompanhar os vencimentos.</span></div>}
                 {pending.map((e) => (
                   <article key={e.id} className="nf-entry">
@@ -505,12 +509,13 @@ function Panel({
                       <strong className={e.kind === "expense" ? "neg" : "pos"}>{e.kind === "expense" ? "−" : "+"}{reais(e.amount_cents)}</strong>
                     </div>
                     <div className="nf-entry-actions">
-                      <button disabled={busy} onClick={() => e.notes===cash&&!e.account_id&&accounts.length?setPaying(paying===e.id?null:e.id):change(e, "posted")}>{e.kind === "expense" ? "Paguei" : "Recebi"}</button>
+                      <button disabled={busy} onClick={() => setPaying(paying===e.id?null:e.id)}>{e.kind === "expense" ? "Paguei" : "Recebi"}</button>
                       <button disabled={busy} onClick={() => edit(editing===e.id?null:e.id)}>Editar</button>
                       <button disabled={busy} onClick={() => change(e, "cancelled")}>Cancelar</button>
                     </div>
-                    {paying===e.id&&<form className="nf-edit" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);change(e,"posted",f.get("payAccount")==="unassigned"?null:String(f.get("payAccount")));}}>
-                      <label>Em qual conta?<select name="payAccount" required defaultValue=""><option value="" disabled>Selecione a conta</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}<option value="unassigned">Outra conta / sem vínculo</option></select></label>
+                    {paying===e.id&&<form className="nf-edit" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);change(e,"posted",e.notes===cash?(f.get("payAccount")==="unassigned"?null:String(f.get("payAccount"))):null,String(f.get("paidDate")));}}>
+                      <label>Data de realização<input name="paidDate" type="date" max={today} defaultValue={today} required/></label>
+                      {e.notes===cash&&<label>Em qual conta?<select name="payAccount" required defaultValue={e.account_id??(accounts.length===0?"unassigned":"")}><option value="" disabled>Selecione a conta</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}<option value="unassigned">Outra conta / sem vínculo</option></select></label>}
                       <button disabled={busy}>Confirmar baixa</button><button type="button" onClick={()=>setPaying(null)}>Voltar</button>
                     </form>}
                     {editor(e)}

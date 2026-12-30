@@ -6,7 +6,7 @@ const owner="11111111-1111-4111-8111-111111111111";
 const ledger="22222222-2222-4222-8222-222222222222";
 const item="33333333-3333-4333-8333-333333333333";
 const account="44444444-4444-4444-8444-444444444444";
-const env={NEXO_PLUGGY_OWNER_ID:owner,NEXO_PLUGGY_ITEM_ID:item,NEXO_PLUGGY_CLIENT_ID:"fake-id",NEXO_PLUGGY_CLIENT_SECRET:"fake-secret",NEXO_NEON_DATA_URL:"https://ep-test.apirest.c-2.sa-east-1.aws.neon.tech/test"};
+const env={NEXO_BANK_ENABLED:"true",NEXO_PLUGGY_OWNER_ID:owner,NEXO_PLUGGY_ITEM_ID:item,NEXO_PLUGGY_CLIENT_ID:"fake-id",NEXO_PLUGGY_CLIENT_SECRET:"fake-secret",NEXO_NEON_DATA_URL:"https://ep-test.apirest.c-2.sa-east-1.aws.neon.tech/test"};
 const tokenFor=sub=>"fake."+Buffer.from(JSON.stringify({sub,exp:Math.floor(Date.now()/1000)+3600})).toString("base64url")+".signature";
 const req=(token=tokenFor(owner),method="GET")=>new Request("https://example.com/.netlify/functions/nexo-bank?ledger="+ledger,{method,headers:token?{Authorization:"Bearer "+token}:{}});
 const row={id:account,itemId:item,type:"BANK",currencyCode:"BRL",name:"Conta corrente",balance:-1090.03,number:"secret-account",taxNumber:"secret-tax",owner:"private-name",updatedAt:"2026-12-30T10:00:00Z"};
@@ -62,3 +62,5 @@ test("revoked or failed item does not retrieve account balances",async()=>{
   });
   assert.equal(r.status,409);assert.equal(accountsCalled,false);
 });
+
+test("integration stays paused even with credentials present",async()=>{assert.equal((await handleBank(req(),{...env,NEXO_BANK_ENABLED:"false"},()=>{throw Error("unexpected fetch")})).status,503);});

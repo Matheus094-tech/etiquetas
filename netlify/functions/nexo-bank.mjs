@@ -52,6 +52,7 @@ async function providerKey(env,fetcher) {
   savedKey={fingerprint,key:apiKey,until:Date.now()+100*60*1000};return apiKey;
 }
 export async function handleBank(request,env=process.env,fetcher=fetch) {
+  if(env.NEXO_BANK_ENABLED!=="true")return response(503,{status:"not_configured"});
   if(request.method!=="GET")return response(405,{status:"unavailable"});
   if(!request.headers.get("authorization")?.startsWith("Bearer "))return response(401,{status:"unauthorized"});
   if(!env.NEXO_PLUGGY_CLIENT_ID||!env.NEXO_PLUGGY_CLIENT_SECRET||!uuid.test(env.NEXO_PLUGGY_ITEM_ID||"")||!uuid.test(env.NEXO_PLUGGY_OWNER_ID||"")||!dataUrl(env))

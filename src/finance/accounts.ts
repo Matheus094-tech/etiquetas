@@ -1,4 +1,4 @@
-import { cash, type Entry } from "./flow";
+import { cash, flow, type Entry } from "./flow";
 
 export type Account = {
   id: string;
@@ -49,4 +49,14 @@ export function withOpeningBalances(accounts: Account[], rows: Entry[], today: s
     id:"opening-"+a.id,account_id:a.id,description:"Saldo inicial · "+a.name,due_on:today,
     amount_cents:Math.abs(Number(a.initial_balance_cents)),kind:Number(a.initial_balance_cents)>0?"income" as const:"expense" as const,notes:cash,status:"posted" as const,
   }))];
+}
+
+// Forecast includes the confirmed account references, never the overdraft limit or VA/VR.
+export function cashWindow(accounts:Account[],rows:Entry[],today:string,days=14) {
+ const end=new Date(today+"T12:00:00Z");end.setUTCDate(end.getUTCDate()+days);
+ const through=end.toISOString().slice(0,10);
+ const p=flow(withOpeningBalances(accounts,rows,today),today,through);
+ const expenses=p.rows.filter(r=>r.kind==="expense");
+ const incomes=p.rows.filter(r=>r.kind==="income");
+ return {through,expenses,incomes,expenseTotal:expenses.reduce((n,r)=>n+Number(r.amount_cents),0),incomeTotal:incomes.reduce((n,r)=>n+Number(r.amount_cents),0),projected:p.balance,minimum:p.low,minimumDay:p.day};
 }

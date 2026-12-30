@@ -29,3 +29,9 @@ Na aba Hoje, escolha **Transferir entre contas**, selecione origem e destino do 
 4. No Nexo, abra o livro **Pessoal · privado**, aba Hoje. O backend valida o JWT na Data API Neon e exige livro pessoal com o titular configurado antes de consultar a Pluggy. A tela consulta automaticamente ao abrir e a cada 15 minutos visíveis; isso lê o último saldo já coletado pelo Passport, que pode atualizar diariamente. Valide os valores e datas com o banco real.
 5. Esta fase é somente consulta de saldos BRL de contas bancárias, sem limites, faturas ou extratos importados, sem acesso de outros titulares, sem Pix e sem alterações no livro. A consulta não persiste saldos nem altera previsões. Conciliação, atualização sem app aberto e compartilhamento com a Casa requerem próxima fase, validação da cobertura e confirmação das condições contratuais de uso. Para revogar, remova as credenciais do ambiente e revogue o consentimento no Passport/banco.
 6. A API Key é mantida em memória no servidor por até 100 minutos; não é enviada ao navegador. O endpoint não retorna CPF, número de conta, credenciais ou dados brutos. A resposta tem no-store. Teste backend com `npx vitest run netlify/tests/nexo-bank.test.mjs` usando exclusivamente dados simulados. A função não deve ser habilitada na main por enquanto.
+
+### Visão inicial e integração pausada
+
+A tela Hoje mostra saldo líquido registrado (contas + reservas + movimentos não vinculados), separado de crédito disponível. A janela de 14 dias inclui entradas e saídas previstas, inclusive vencidas, sem contar VA/VR ou limite como dinheiro. Baixas pedem conta e data; transferências são apenas registros.
+
+O piloto bancário fica desativado por padrão. Para retomá-lo após validação e consentimento, além das credenciais privadas documentadas, são necessários os sinalizadores explícitos `VITE_NEXO_BANK_ENABLED=true` (build) e `NEXO_BANK_ENABLED=true` (servidor). Nunca inserir segredos em variáveis VITE.

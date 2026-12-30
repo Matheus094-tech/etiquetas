@@ -235,3 +235,36 @@
 .nf-bank-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:.8rem 0;border-top:1px solid #e2e9e3}
 .nf-bank-row small{display:block;font-size:.75rem;color:#52675a;margin-top:4px}
 .nf-bank-row strong{white-space:nowrap}
+
+/* Home: cash first, then the next decisions. */
+.nf-balance-home {background:linear-gradient(135deg,#143b2d,#235742);border:1px solid #2c624b;box-shadow:0 8px 24px #173e3015;}
+.nf-home-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;}
+.nf .nf-home-actions > button {display:flex;align-items:center;justify-content:center;gap:7px;background:#1c4937;color:#fff;min-height:48px;}
+.nf-home-actions:has(.nf-transfer-form),.nf-home-actions:has(.nf-transfer-history[open]) {grid-template-columns:1fr;}
+.nf-window {background:#fff;border:1px solid #e0e7dd;border-radius:20px;padding:18px;min-width:0;}
+.nf-window .nf-subheading button {min-height:34px;padding:5px 10px;white-space:nowrap;}
+.nf-window-totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 0;border-top:1px solid #e7ece4;border-bottom:1px solid #e7ece4;}
+.nf-window-totals > div {min-width:0;}
+.nf-window-totals small {display:block;font-size:.75rem;color:#66776b;}
+.nf-window-totals strong {font-size:clamp(.93rem,3.4vw,1.2rem);letter-spacing:-.04em;display:block;margin-top:4px;overflow-wrap:anywhere;}
+.nf-window-list article {display:grid;grid-template-columns:35px minmax(0,1fr) auto auto;gap:9px;align-items:center;}
+.nf-window-list article:first-child {border-top:0;}
+.nf-window-list article strong {white-space:nowrap;font-size:.91rem;}
+.nf .nf-window-list button {min-height:36px;padding:5px 9px;background:#edf4e8;border-color:#e1e9db;color:#245839;}
+.nf .nf-window-link {width:100%;margin-top:6px;border:0;color:#245839;background:#f4f7f1;}
+.nf-window .nf-alert {margin-top:10px;}
+@media(max-width:620px) {
+ .nf nav {grid-template-columns:repeat(3,minmax(0,1fr));}
+ .nf nav button {flex-direction:row;font-size:.78rem;gap:5px;min-height:44px;}
+ .nf-home-actions {grid-template-columns:1fr;}
+ .nf-window {padding:14px;}
+ .nf-window-list article {grid-template-columns:30px minmax(0,1fr) auto;gap:8px;}
+ .nf-window-list article button {grid-column:2/-1;justify-self:end;}
+ .nf-window-list article .nf-entry-icon {width:30px;height:30px;}
+ .nf-window-totals {gap:7px;}
+}
+.nf .nf-quick-pay {grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));background:#f7faf5;padding:12px;margin:0;}
+.nf-quick-pay p {grid-column:1/-1;}
+.nf .nf-quick-pay button {background:#1c4937;color:white;min-height:44px;}
+.nf .nf-quick-pay button[type=button] {background:#fff;color:#315c43;}
+@media(max-width:480px){.nf .nf-quick-pay {grid-template-columns:1fr;}}

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { accountSummary, signedCents, withOpeningBalances, transferEntry, type Account } from "./accounts";
+import { accountSummary, cashWindow, signedCents, withOpeningBalances, transferEntry, type Account } from "./accounts";
 import { cash, flow, byMonth, type Entry } from "./flow";
 const bank:Account={id:"bank",name:"Conta",kind:"bank",initial_balance_cents:0,overdraft_limit_cents:500000,balance_checked_on:"2027-01-01"};
 const reserve:Account={id:"reserve",name:"Reserva",kind:"investment",initial_balance_cents:200000,overdraft_limit_cents:null,balance_checked_on:"2027-01-01"};
@@ -42,4 +42,10 @@ test("rejeita transferência para si mesma, fora do livro, sem valor ou futura",
  for(const [from,to,amount,date] of [
    ["bank","bank",100,day],["bank","other",100,day],["bank","reserve",0,day],["bank","reserve",100,"2027-01-02"],
  ] as const)expect(()=>transferEntry(accounts,from,to,amount,date,day,"","t")).toThrow();
+});
+
+test("janela de caixa considera cofrinhos, entradas, atrasos e não soma limite ou benefícios",()=>{
+ const rows=[{...entry("overdue","bank",10000,"planned"),due_on:"2026-12-30"},entry("bill","bank",80000,"planned"),entry("salary","bank",30000,"planned","income"),{...entry("later","bank",100000,"planned"),due_on:"2027-01-16"},{...entry("food",null,1000000,"planned","income"),notes:"nexo.food.v1"}];
+ const p=cashWindow([bank,reserve],rows,"2027-01-01");
+ expect(p.through).toBe("2027-01-15");expect(p.expenseTotal).toBe(90000);expect(p.incomeTotal).toBe(30000);expect(p.projected).toBe(140000);expect(p.minimum).toBe(110000);
 });

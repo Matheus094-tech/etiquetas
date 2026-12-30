@@ -112,3 +112,21 @@ test("registra transferência como uma única movimentação com as duas contas"
   expect(api.mock.calls.filter(c=>c[0]==="POST")).toHaveLength(1);
   cleanup();
 });
+
+test("baixa da tela inicial confirma conta e data, sem disparar antes da confirmação",async()=>{
+ const api=vi.mocked(apiRequest);
+ api.mockReset().mockImplementation(async(method,path)=>{
+  if(path.startsWith("finance_ledgers"))return [{id:"s",scope:"shared"}] as never;
+  if(path.startsWith("finance_accounts"))return [{id:"bank",name:"Banco teste",kind:"bank",initial_balance_cents:200000,overdraft_limit_cents:500000,balance_checked_on:null}] as never;
+  if(method==="PATCH")return [{id:"bill"}] as never;
+  return [{id:"bill",description:"Fatura teste",amount_cents:12000,due_on:"2026-01-01",kind:"expense",status:"planned",notes:"nexo.cash.v1"}] as never;
+ });
+ render(<FinancePage/>);
+ fireEvent.click(await screen.findByRole("button",{name:"Registrar pagamento de Fatura teste"}));
+ expect(api.mock.calls.some(c=>c[0]==="PATCH")).toBe(false);
+ fireEvent.change(screen.getByLabelText("Conta utilizada"),{target:{value:"bank"}});
+ fireEvent.change(screen.getByLabelText("Data de realização"),{target:{value:"2026-01-01"}});
+ fireEvent.click(screen.getByText("Confirmar baixa"));
+ await waitFor(()=>expect(api).toHaveBeenCalledWith("PATCH",expect.stringContaining("id=eq.bill&status=eq.planned"),{status:"posted",paid_on:"2026-01-01",account_id:"bank"}));
+ cleanup();
+});
