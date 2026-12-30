@@ -12,6 +12,13 @@ import {
 import { Overview, Months, Simulator, ImportPlan } from "../finance/Planning";
 import { invoice } from "../finance/flow";
 import "./finance.css";
+import { NexoIcon } from "../app/AppShell";
+
+const views = [
+  { title: "Agenda", icon: "calendar" }, { title: "Por mês", icon: "chart" },
+  { title: "Cartões", icon: "card" }, { title: "Empréstimos", icon: "wallet" },
+  { title: "VA e VR", icon: "food" },
+] as const;
 
 type Ledger = {
   id: string;
@@ -77,8 +84,9 @@ function Books({ house, user }: { house: string; user: string }) {
   if (!id) return <p>Nenhum livro disponível para esta conta.</p>;
   return (
     <section className="nf">
-      <header>
-        <h2>Finanças</h2>
+      <header className="nf-heading">
+        <div><h2>Finanças</h2></div>
+        <div className="nf-book-picker"><NexoIcon name={books.find(b => b.id === id)?.scope === "shared" ? "people" : "lock"} />
         <select
           aria-label="Visibilidade"
           value={id}
@@ -91,7 +99,7 @@ function Books({ house, user }: { house: string; user: string }) {
                 : "Pessoal · privado"}
             </option>
           ))}
-        </select>
+        </select></div>
       </header>
       <Panel
         key={id}
@@ -226,13 +234,12 @@ function Panel({
         {shared
           ? "Compartilhado com todos os moradores"
           : "Visível apenas para você"}{" "}
-        ·{" "}
         <button disabled={busy} onClick={refresh}>
-          Atualizar
+          <NexoIcon name="refresh" size={16} /> Atualizar
         </button>
       </div>
       <nav aria-label="Visões financeiras">
-        {["Agenda", "Por mês", "Cartões", "Empréstimos", "VA e VR"].map((t) => (
+        {views.map(({title: t, icon}) => (
           <button
             key={t}
             aria-pressed={tab === t}
@@ -241,7 +248,7 @@ function Panel({
               choose(t === "VA e VR" ? food : cash);
             }}
           >
-            {t}
+            <NexoIcon name={icon} size={18}/>{t}
           </button>
         ))}
       </nav>
@@ -249,7 +256,7 @@ function Panel({
       {!data && !error && <p>Carregando lançamentos…</p>}
       {data && (
         <>
-          <header>
+          <div className="nf-period">
             <label>
               Projetar até
               <input
@@ -266,12 +273,14 @@ function Panel({
                 }}
               />
             </label>
-            {[1, 3, 12, 24].map((n) => (
-              <button key={n} onClick={() => until(monthDate(today, n))}>
-                {n} {n === 1 ? "mês" : "meses"}
-              </button>
-            ))}
-          </header>
+            <div className="nf-period-options">
+              {[1, 3, 12, 24].map((n) => (
+                <button key={n} aria-pressed={end === monthDate(today,n)} onClick={() => until(monthDate(today, n))}>
+                  {n} {n === 1 ? "mês" : "meses"}
+                </button>
+              ))}
+            </div>
+          </div>
           <Overview p={p} today={today} end={end} benefits={book === food} />
           {tab === "Por mês" ? (
             <Months p={p} today={today} end={end} />
@@ -292,14 +301,10 @@ function Panel({
                   agenda.
                 </p>
               ) : (
-                <p>
-                  Comece pelo saldo atual como entrada realizada. Saídas do dia
-                  vêm antes das entradas. Atualize após mudanças no outro
-                  aparelho.
-                </p>
+                !data.length && <p className="nf-guide">Comece registrando seu saldo atual como uma entrada realizada ou importe seu plano.</p>
               )}
-              <details open={!data.length}>
-                <summary>＋ Novo lançamento</summary>
+              <details className="nf-new" open={!data.length}>
+                <summary><NexoIcon name="plus"/> Novo lançamento</summary>
                 <form
                   key={tab}
                   onSubmit={(ev) => {
@@ -403,28 +408,23 @@ function Panel({
                   save={add}
                 />
               )}
-              <h3>Pendências até {br(end)}</h3>
-              {!pending.length && <p>Nenhuma pendência neste período.</p>}
-              {pending.map((e) => (
-                <article key={e.id}>
-                  <div>
-                    {br(e.due_on)} · {e.description}
-                    <b>
-                      {e.kind === "expense" ? "−" : "+"}
-                      {reais(e.amount_cents)} · saldo {reais(e.balance)}
-                    </b>
-                  </div>
-                  <button disabled={busy} onClick={() => change(e, "posted")}>
-                    {e.kind === "expense" ? "Paguei" : "Recebi"}
-                  </button>
-                  <button
-                    disabled={busy}
-                    onClick={() => change(e, "cancelled")}
-                  >
-                    Cancelar
-                  </button>
-                </article>
-              ))}
+              <section className="nf-pending">
+                <div className="nf-subheading"><div><h3>Próximos lançamentos</h3><p>Até {br(end)}</p></div><span>{pending.length} pendências</span></div>
+                {!pending.length && <div className="nf-empty"><NexoIcon name="calendar" size={28}/><b>Nenhuma pendência neste período.</b><span>Adicione ou importe lançamentos para acompanhar os vencimentos.</span></div>}
+                {pending.map((e) => (
+                  <article key={e.id} className="nf-entry">
+                    <div className="nf-entry-main">
+                      <span className={`nf-entry-icon ${e.kind === "expense" ? "nf-entry-out" : "nf-entry-in"}`}><NexoIcon name="arrow" size={18}/></span>
+                      <div className="nf-entry-title"><b>{e.description}</b><small>{br(e.due_on)} · Saldo {reais(e.balance)}</small></div>
+                      <strong className={e.kind === "expense" ? "neg" : "pos"}>{e.kind === "expense" ? "−" : "+"}{reais(e.amount_cents)}</strong>
+                    </div>
+                    <div className="nf-entry-actions">
+                      <button disabled={busy} onClick={() => change(e, "posted")}>{e.kind === "expense" ? "Paguei" : "Recebi"}</button>
+                      <button disabled={busy} onClick={() => change(e, "cancelled")}>Cancelar</button>
+                    </div>
+                  </article>
+                ))}
+              </section>
               <details>
                 <summary>Realizados ({done?.length})</summary>
                 {done?.map((e) => (

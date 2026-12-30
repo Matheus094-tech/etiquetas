@@ -34,10 +34,13 @@ export function Overview({
   const [limit, set] = useState("");
   const credit = Number(limit.replace(",", ".")) || 0;
   const gap = Math.max(0, -p.low);
+  const income = p.rows.filter(r => r.kind === "income").reduce((sum,r) => sum + Number(r.amount_cents),0);
+  const expense = p.rows.filter(r => r.kind === "expense").reduce((sum,r) => sum + Number(r.amount_cents),0);
+  const totalMovement = income + expense;
   return (
     <>
       <section className="nf-hero">
-        <div>
+        <div className="nf-hero-balance">
           <small>
             {benefits ? "Benefícios disponíveis" : "Saldo registrado"}
           </small>
@@ -48,7 +51,7 @@ export function Overview({
               : "Próxima entrada em " + dateBR(p.rows[next].due_on)}
           </span>
         </div>
-        <div>
+        <div className="nf-hero-margin">
           <small>
             {before < 0 ? "Falta cobrir" : "Margem até a próxima entrada"}
           </small>
@@ -56,6 +59,15 @@ export function Overview({
           <span>Considerando os lançamentos no período</span>
         </div>
       </section>
+      <div className="nf-movement">
+        <div className="nf-movement-labels">
+          <div><span className="nf-movement-dot nf-movement-dot-in"/> Entradas previstas <strong>{money(income)}</strong></div>
+          <div><span className="nf-movement-dot nf-movement-dot-out"/> Saídas previstas <strong>{money(expense)}</strong></div>
+        </div>
+        <div className="nf-movement-track" aria-label="Proporção de entradas e saídas previstas">
+          {totalMovement > 0 && <><span style={{width: 100 * income / totalMovement + "%"}}/><span style={{width: 100 * expense / totalMovement + "%"}}/></>}
+        </div>
+      </div>
       <div className="nf-grid">
         <div>
           Menor saldo · {dateBR(p.day)}
@@ -124,10 +136,10 @@ export function Months({
   const max = Math.max(1, ...rows.map((r) => Math.max(r.income, r.expense)));
   return (
     <>
-      <h3>Fluxo por mês</h3>
-      <p>Entradas e saídas pendentes. O primeiro mês inclui atrasos.</p>
+      <section className="nf-months">
+      <div className="nf-subheading"><div><h3>Fluxo por mês</h3><p>Entradas e saídas pendentes. O primeiro mês inclui atrasos.</p></div></div>
       {rows.map((r) => (
-        <article key={r.key}>
+        <article key={r.key} className="nf-month">
           <div className="nf-bar">
             <b>{r.key.split("-").reverse().join("/")}</b>
             <span>
@@ -140,10 +152,11 @@ export function Months({
             Mínimo <b className={r.min < 0 ? "neg" : ""}>{money(r.min)}</b>
           </div>
           <div>
-            Final <b>{money(r.balance)}</b>
+            Final <b className={r.balance < 0 ? "neg" : ""}>{money(r.balance)}</b>
           </div>
         </article>
       ))}
+      </section>
     </>
   );
 }

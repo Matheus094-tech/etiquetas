@@ -108,3 +108,34 @@
   .casa-onboarding { padding: 1rem; }
   .casa-product-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 }
+
+/* Casa Nexo: contemporary home interface, scoped away from the label editor. */
+.shell--home .casa-section__heading h2 { font-size:clamp(1.8rem,4vw,2.6rem); letter-spacing:-.055em; font-weight:750; }
+.shell--home .casa-panel,.shell--home .casa-stat,.shell--home .casa-product { border:1px solid #e1e7de; border-radius:19px; box-shadow:0 4px 16px #1a382606; }
+.shell--home .casa-primary,.casa-auth .casa-primary { background:#1c4937; border-color:#1c4937; border-radius:11px; min-height:48px; }
+.shell--home .casa-primary:hover:not(:disabled),.casa-auth .casa-primary:hover:not(:disabled) { background:#123c2c; }
+.shell--home .casa-secondary {border-radius:11px;}
+.shell--home .casa-stat strong {font-family:var(--font-sans);letter-spacing:-.055em;font-weight:750;}
+.casa-auth { min-height:100dvh; background:#edf2e9; padding:clamp(1rem,4vw,2.5rem); }
+.casa-auth__card { border:1px solid #dce4d8; border-radius:26px; width:min(100%,470px); padding:clamp(1.35rem,5vw,2.65rem); box-shadow:0 18px 55px #14342611; color:#192e26; }
+.casa-auth h1 { font:750 clamp(1.65rem,5vw,2.15rem)/1.15 var(--font-sans); letter-spacing:-.05em; }
+.casa-auth h2 { font-size:1.08rem; margin:1.8rem 0 .55rem; }
+.casa-auth p { color:#68766b; font-size:.91rem; }
+.casa-auth input:not([type="checkbox"]),.casa-auth select { border:1px solid #d4dfd0; background:#f7f9f5; min-height:50px; border-radius:12px; font-size:16px; }
+.casa-auth .casa-form { margin-top:1.45rem; gap:1.1rem; }
+.casa-auth .casa-link { color:#246241; }
+.casa-auth .nexo-brand { color:#183e31; margin-bottom:2rem; font-size:1.5rem;}
+.casa-auth .nexo-brand__mark { width:48px; height:48px; }
+.nexo-login-footer { border-top:1px solid #e3e9e2; margin-top:1.6rem; padding-top:1.15rem; text-align:center;}
+.nexo-login-footer .casa-link { display:inline-block; margin:0; }
+.nexo-password { position:relative; }
+.nexo-password input { padding-right:3.5rem !important; }
+.nexo-password button { position:absolute; top:0; right:0; height:100%; width:3rem; display:grid; place-items:center; border:0; background:transparent;color:#516c5a;cursor:pointer; }
+.nexo-dashboard-hero { background:#183e31; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:clamp(1.3rem,4vw,2.4rem); border-radius:22px; }
+.nexo-dashboard-hero h3 { font-size:clamp(1.5rem,4vw,2rem); letter-spacing:-.045em; margin:.6rem 0 .35rem;}
+.nexo-dashboard-hero p { font-size:.9rem; color:#d2e5d2; max-width:27rem; line-height:1.5; }
+.nexo-dashboard-hero .nexo-hero-icon {display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#d8edc6;color:#183e31;}
+.nexo-dashboard-hero .nexo-hero-link { display:flex; align-items:center; justify-content:center; gap:.45rem; padding:.8rem 1rem; color:#183e31; background:#d8edc6; border-radius:12px; text-decoration:none; font-weight:750; white-space:nowrap; min-height:46px;}
+.nexo-dash-title {font-size:1.05rem;letter-spacing:-.025em;}
+.nexo-dashboard-hero .nexo-hero-link:hover {background:#fff;}
+@media(max-width:620px) { .nexo-dashboard-hero {align-items:flex-start;flex-direction:column;} .nexo-dashboard-hero .nexo-hero-link {width:100%;} }
