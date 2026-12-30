@@ -9,6 +9,8 @@ const inputMoney=(n:number)=> (n/100).toFixed(2).replace(".",",");
 const limitValue=(v:FormDataEntryValue|null)=>{const value=String(v??"").trim();if(!value)return null;const n=signedCents(value);if(n<0)throw new RangeError("O limite não pode ser negativo.");return n;};
 export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onAgenda,onNew}:Props) {
   const s=accountSummary(accounts,data,today), next=summarize(data,today);
+  const bankBalance=s.items.filter(a=>a.kind!=="investment").reduce((n,a)=>n+a.balance,0);
+  const hasBank=s.items.some(a=>a.kind!=="investment");
   const [editing,edit]=useState<string|null>(null);
   const [error,show]=useState("");
   const actual=data.filter(r=>r.notes===cash&&r.status==="posted").sort((a,b)=>(b.paid_on??b.due_on).localeCompare(a.paid_on??a.due_on)).slice(0,5);
@@ -16,11 +18,11 @@ export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onA
   const dueToday=due.reduce((n,r)=>n+Number(r.amount_cents),0);
   return <>
     <section className="nf-balance-home">
-      <div className="nf-balance-top"><div><small>Saldo líquido registrado</small><strong className={s.total<0?"nf-balance-negative":""}>{money(s.total)}</strong><span>Contas e reservas, menos saldo negativo. Sem somar limites.</span></div><NexoIcon name="wallet" size={28}/></div>
+      <div className="nf-balance-top"><div><small>Saldo das contas hoje</small><strong className={bankBalance<0?"nf-balance-negative":""}>{hasBank?money(bankBalance):"—"}</strong><span>Sem reservas, limites de crédito ou entradas previstas.</span></div><NexoIcon name="wallet" size={28}/></div>
       <div className="nf-balance-breakdown">
         <div><small>Dinheiro em conta</small><b>{money(s.cashInAccounts)}</b></div>
         <div><small>Reservas</small><b>{money(s.reserve)}</b></div>
-        <div><small>Saldo negativo</small><b>{money(s.creditUsed)}</b></div>
+        <div><small>Saldo líquido registrado</small><b>{money(s.total)}</b></div>
       </div>
       {s.unassigned!==0&&<p>Inclui {money(s.unassigned)} sem conta vinculada.</p>}
     </section>
