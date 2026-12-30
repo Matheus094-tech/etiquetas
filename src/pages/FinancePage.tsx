@@ -14,7 +14,7 @@ import { invoice } from "../finance/flow";
 import { WeekInsights, CardOverview, PurchaseSimulator } from "../finance/Insights";
 import { summarize, cardGroups, cardName } from "../finance/insights";
 import { AccountsOverview } from "../finance/Accounts";
-import { accountBalance, withOpeningBalances, type Account } from "../finance/accounts";
+import { accountBalance, withOpeningBalances, transferEntry, type Account } from "../finance/accounts";
 import "./finance.css";
 import { NexoIcon } from "../app/AppShell";
 
@@ -160,7 +160,7 @@ function Panel({
           "GET",
           "finance_transactions?" +
             filter +
-            "&select=id,description,amount_cents,due_on,kind,status,notes,account_id,paid_on&order=id&limit=100&offset=" +
+            "&select=id,description,amount_cents,due_on,kind,status,notes,account_id,destination_account_id,paid_on&order=id&limit=100&offset=" +
             items.length,
         );
         items.push(...batch);
@@ -204,7 +204,7 @@ function Panel({
     }
   }
   function change(e: Entry, status: "posted" | "planned" | "cancelled",account?:string|null) {
-    if (status === "cancelled" && !window.confirm("Cancelar este lançamento?"))
+    if (status === "cancelled" && !window.confirm(e.kind === "transfer" ? "Cancelar o registro desta transferência? Isso não desfaz a transferência no banco." : "Cancelar este lançamento?"))
       return;
     void save(async () => {
       const result = await apiRequest<Entry[]>(
@@ -236,6 +236,15 @@ function Panel({
       );
     });
   }
+  function registerTransfer(from:string,to:string,amount:number,date:string,description:string) {
+    void save(async()=>{
+      const row=transferEntry(accounts,from,to,amount,date,today,description,crypto.randomUUID());
+      const result=await apiRequest<Entry[]>("POST","finance_transactions",[{
+        ...row,house_id:house,ledger_id:ledger,occurred_on:date,
+      }]);
+      if(result.length!==1)throw Error();
+    });
+  }
   function createAccount(name:string,kind:Account["kind"],balance:number,limit:number|null) {
     void save(()=>apiRequest("POST","finance_accounts",{
       id:crypto.randomUUID(),house_id:house,ledger_id:ledger,name,kind,
@@ -256,6 +265,7 @@ function Panel({
   const coverage = summarize(data ?? [],today,book).last;
   const card = cardGroups(data ?? [],today).find(c=>c.name===selectedCard);
   const matches = (e: Entry) =>
+    e.kind!=="transfer" &&
     (tab !== "Cartões" || (e.description.startsWith(invoice) && (!selectedCard || card?.pending.some(r=>r.id===e.id) || cardName(e.description)===selectedCard))) &&
     (!query.trim() || e.description.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")));
   function update(e: Entry, f: FormData) {
@@ -315,7 +325,7 @@ function Panel({
       </nav>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Carregando lançamentos…</p>}
-      {data && tab==="Hoje" && <AccountsOverview accounts={accounts} data={data} today={today} busy={busy} onAdjust={adjustAccount} onCreate={createAccount} onAgenda={()=>{open("Agenda");choose(cash);}} onNew={()=>{open("Agenda");choose(cash);setNewOpen(true);}}/>}
+      {data && tab==="Hoje" && <AccountsOverview accounts={accounts} data={data} today={today} busy={busy} onAdjust={adjustAccount} onCreate={createAccount} onTransfer={registerTransfer} onCancelTransfer={e=>change(e,"cancelled")} onAgenda={()=>{open("Agenda");choose(cash);}} onNew={()=>{open("Agenda");choose(cash);setNewOpen(true);}}/>}
       {data && tab!=="Hoje" && (
         <>
           <div className="nf-period">

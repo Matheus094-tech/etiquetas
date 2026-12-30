@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { accountSummary, signedCents, withOpeningBalances, type Account } from "./accounts";
-import { cash, flow, type Entry } from "./flow";
+import { accountSummary, signedCents, withOpeningBalances, transferEntry, type Account } from "./accounts";
+import { cash, flow, byMonth, type Entry } from "./flow";
 const bank:Account={id:"bank",name:"Conta",kind:"bank",initial_balance_cents:0,overdraft_limit_cents:500000,balance_checked_on:"2027-01-01"};
 const reserve:Account={id:"reserve",name:"Reserva",kind:"investment",initial_balance_cents:200000,overdraft_limit_cents:null,balance_checked_on:"2027-01-01"};
 const entry=(id:string,account_id:string|null,amount_cents:number,status:Entry["status"],kind:Entry["kind"]="expense"):Entry=>({id,account_id,amount_cents,status,kind,notes:cash,due_on:"2027-01-01",description:id});
@@ -20,4 +20,26 @@ test("saldo sem conta vinculada não vira dinheiro em conta",()=>{
  expect(s.unassigned).toBe(3000);expect(s.total).toBe(3000);expect(s.cashInAccounts).toBe(0);
  expect(signedCents("-150,25")).toBe(-15025);
  expect(()=>signedCents("1.000,00")).toThrow();
+});
+
+test("transferência movimenta origem e destino e não altera renda, despesa ou projeção consolidada",()=>{
+ const day="2027-01-01", accounts=[bank,reserve];
+ const initial=[entry("payment","bank",100000,"posted")];
+ const move=transferEntry(accounts,"reserve","bank",75000,day,day,"Resgate","t");
+ const before=accountSummary(accounts,initial,day);
+ const after=accountSummary(accounts,[...initial,move],day);
+ expect(after.items[0].balance).toBe(-25000);
+ expect(after.items[0].available).toBe(475000);
+ expect(after.reserve).toBe(125000);
+ expect(after.total).toBe(before.total);
+ const p=flow(withOpeningBalances(accounts,[...initial,move,{...move,id:"planned",status:"planned"}],day),day,day);
+ expect(p.current).toBe(before.total);expect(p.rows).toHaveLength(0);
+ expect(byMonth(p,day,day)[0]).toMatchObject({income:0,expense:0});
+ expect(accountSummary(accounts,[...initial,{...move,status:"cancelled"}],day)).toEqual(before);
+});
+test("rejeita transferência para si mesma, fora do livro, sem valor ou futura",()=>{
+ const day="2027-01-01", accounts=[bank,reserve];
+ for(const [from,to,amount,date] of [
+   ["bank","bank",100,day],["bank","other",100,day],["bank","reserve",0,day],["bank","reserve",100,"2027-01-02"],
+ ] as const)expect(()=>transferEntry(accounts,from,to,amount,date,day,"","t")).toThrow();
 });

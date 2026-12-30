@@ -17,3 +17,6 @@ Na Agenda, selecione um arquivo JSON e revise a prévia antes do envio. Use apen
 ## Homologação
 
 Teste com dois logins distintos e valores fictícios. Confira leitura e baixa de um item compartilhado, rejeição pela API de acesso cruzado aos livros individuais e bloqueio para ex-membro ou outra casa. Confira os cartões no celular e o modo legado sem configuração. Nenhum botão executa operações bancárias. Sem conexão automática ao banco emissor, atualização em tempo real ou cálculo de encargos.
+
+## Transferências internas
+Na aba Hoje, escolha **Transferir entre contas**, selecione origem e destino do mesmo livro e informe valor/data já realizada. A API usa uma única linha nativa `kind=transfer` com `account_id` e `destination_account_id`; as restrições existentes do banco exigem contas distintas e do mesmo livro/casa. Não gera receita/despesa. Uma transferência registrada altera ambos os saldos e o LIS disponível, preservando o saldo consolidado. Cancelar registro desfaz apenas a representação do Nexo, não movimenta dinheiro no banco. A importação JSON de planos continua restrita a despesas e receitas. Não registre novamente uma transferência já refletida em uma conferência de saldo sem antes reconciliar os valores.

@@ -1,11 +1,12 @@
 export type Entry = {
   id: string;
   account_id?: string | null;
+  destination_account_id?: string | null;
   paid_on?: string | null;
   due_on: string;
   description: string;
   amount_cents: number;
-  kind: "income" | "expense";
+  kind: "income" | "expense" | "transfer";
   status: "planned" | "posted" | "cancelled";
   notes: string;
 };
@@ -30,7 +31,7 @@ export function cents(input: string) {
 
 export function flow(data: Entry[], today: string, end: string, book = cash) {
   const active = data.filter(
-    (e) => e.notes === book && e.status !== "cancelled",
+    (e) => e.notes === book && e.status !== "cancelled" && e.kind !== "transfer",
   );
   const signed = (e: Entry) =>
     Number(e.amount_cents) * (e.kind === "income" ? 1 : -1);

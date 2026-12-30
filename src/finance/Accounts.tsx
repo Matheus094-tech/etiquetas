@@ -2,12 +2,13 @@ import {useState} from "react";
 import {accountSummary,signedCents,type Account} from "./accounts";
 import {cash,dateBR,format as money,type Entry} from "./flow";
 import {summarize} from "./insights";
+import {Transfers} from "./Transfers";
 import {NexoIcon} from "../app/AppShell";
 
-type Props={accounts:Account[];data:Entry[];today:string;busy:boolean;onAdjust:(account:Account,target:number,limit:number|null)=>void;onCreate:(name:string,kind:Account["kind"],balance:number,limit:number|null)=>void;onAgenda:()=>void;onNew:()=>void;};
+type Props={accounts:Account[];data:Entry[];today:string;busy:boolean;onAdjust:(account:Account,target:number,limit:number|null)=>void;onCreate:(name:string,kind:Account["kind"],balance:number,limit:number|null)=>void;onAgenda:()=>void;onNew:()=>void;onTransfer:(from:string,to:string,amount:number,date:string,description:string)=>void;onCancelTransfer:(entry:Entry)=>void;};
 const inputMoney=(n:number)=> (n/100).toFixed(2).replace(".",",");
 const limitValue=(v:FormDataEntryValue|null)=>{const value=String(v??"").trim();if(!value)return null;const n=signedCents(value);if(n<0)throw new RangeError("O limite não pode ser negativo.");return n;};
-export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onAgenda,onNew}:Props) {
+export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onAgenda,onNew,onTransfer,onCancelTransfer}:Props) {
   const s=accountSummary(accounts,data,today), next=summarize(data,today);
   const bankBalance=s.items.filter(a=>a.kind!=="investment").reduce((n,a)=>n+a.balance,0);
   const hasBank=s.items.some(a=>a.kind!=="investment");
@@ -26,6 +27,7 @@ export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onA
       </div>
       {s.unassigned!==0&&<p>Inclui {money(s.unassigned)} sem conta vinculada.</p>}
     </section>
+    <Transfers accounts={accounts} data={data} today={today} busy={busy} onRegister={onTransfer} onCancel={onCancelTransfer}/>
     <section className="nf-account-section">
       <div className="nf-subheading"><div><h3>Minhas contas</h3><p>Saldo registrado, sem conexão bancária automática.</p></div></div>
       {s.items.length===0&&<p className="nf-empty">Cadastre uma conta para separar o saldo do dinheiro guardado e dos limites.</p>}
@@ -52,6 +54,6 @@ export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onA
     </section>
     <section className="nf-today-quick"><div><small>A pagar até hoje</small><strong className={dueToday?"neg":""}>{money(dueToday)}</strong><span>{due.length} pendência(s)</span></div><div><small>Próxima entrada</small><strong>{next.nextIncome?money(next.nextIncomeTotal):"—"}</strong><span>{next.nextIncome?dateBR(next.nextIncome):"Sem entrada prevista"}</span></div><button onClick={onNew}>Novo lançamento</button><button onClick={onAgenda}>Ver agenda</button></section>
     {due.length>0&&<section className="nf-pending"><div className="nf-subheading"><h3>Pendências até hoje</h3></div>{due.slice(0,5).map(r=><article key={r.id}><div>{r.description}<small>{dateBR(r.due_on)}</small></div><strong className="neg">{money(r.amount_cents)}</strong></article>)}</section>}
-    <section className="nf-pending"><div className="nf-subheading"><h3>Últimos movimentos</h3></div>{!actual.length&&<p>Nenhum movimento registrado.</p>}{actual.map(r=><article key={r.id}><div><b>{r.description}</b><small>{dateBR(r.paid_on??r.due_on)} · {accounts.find(a=>a.id===r.account_id)?.name??"Sem conta"}</small></div><strong className={r.kind==="expense"?"neg":"pos"}>{r.kind==="expense"?"−":"+"}{money(r.amount_cents)}</strong></article>)}</section>
+    <section className="nf-pending"><div className="nf-subheading"><h3>Últimos movimentos</h3></div>{!actual.length&&<p>Nenhum movimento registrado.</p>}{actual.map(r=><article key={r.id}><div><b>{r.description}</b><small>{dateBR(r.paid_on??r.due_on)} · {accounts.find(a=>a.id===r.account_id)?.name??"Sem conta"}{r.kind==="transfer"?" → "+(accounts.find(a=>a.id===r.destination_account_id)?.name??"Outra conta"):""}</small></div><strong className={r.kind==="expense"?"neg":r.kind==="income"?"pos":""}>{r.kind==="expense"?"−":r.kind==="income"?"+":"↔ "}{money(r.amount_cents)}</strong></article>)}</section>
   </>;
 }

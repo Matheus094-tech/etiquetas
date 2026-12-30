@@ -6,7 +6,7 @@ export function dateOffset(date: string, days: number) {
   return d.toISOString().slice(0,10);
 }
 export function summarize(data: Entry[], today: string, book = cash) {
-  const planned = data.filter(x=>x.notes===book && x.status==="planned");
+  const planned = data.filter(x=>x.notes===book && x.status==="planned" && x.kind!=="transfer");
   const next = planned.filter(x=>x.kind==="income" && x.due_on>=today)
     .sort((a,b)=>a.due_on.localeCompare(b.due_on));
   const due = planned.filter(x=>x.kind==="expense" && x.due_on<=dateOffset(today,7))

@@ -88,3 +88,27 @@ test("simulação não lança crédito antes da confirmação", async () => {
   confirm.mockRestore();
   cleanup();
 });
+test("registra transferência como uma única movimentação com as duas contas",async()=>{
+  const api=vi.mocked(apiRequest);
+  api.mockReset().mockImplementation(async(method,path)=>{
+    if(path.startsWith("finance_ledgers"))return [{id:"s",scope:"shared"}] as never;
+    if(path.startsWith("finance_accounts"))return [
+      {id:"reserve",name:"Reserva teste",kind:"investment",initial_balance_cents:200000,overdraft_limit_cents:null,balance_checked_on:null},
+      {id:"bank",name:"Banco teste",kind:"bank",initial_balance_cents:-100000,overdraft_limit_cents:500000,balance_checked_on:null}
+    ] as never;
+    if(method==="POST")return [{id:"t"}] as never;
+    return [] as never;
+  });
+  render(<FinancePage/>);
+  fireEvent.click(await screen.findByText("Transferir entre contas"));
+  fireEvent.change(screen.getByLabelText("Conta de origem"),{target:{value:"reserve"}});
+  fireEvent.change(screen.getByLabelText("Conta de destino"),{target:{value:"bank"}});
+  fireEvent.change(screen.getByLabelText("Valor da transferência (R$)"),{target:{value:"500,00"}});
+  expect(screen.getByText("O saldo líquido do casal não muda.")).toBeTruthy();
+  fireEvent.click(screen.getByText("Confirmar transferência"));
+  await waitFor(()=>expect(api).toHaveBeenCalledWith("POST","finance_transactions",[
+    expect.objectContaining({kind:"transfer",account_id:"reserve",destination_account_id:"bank",amount_cents:50000,house_id:"h",ledger_id:"s",status:"posted",notes:"nexo.cash.v1"})
+  ]));
+  expect(api.mock.calls.filter(c=>c[0]==="POST")).toHaveLength(1);
+  cleanup();
+});

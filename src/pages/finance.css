@@ -216,3 +216,14 @@
   .nf-today-quick > div {padding:12px;}
   .nf .nf-account-card form {grid-template-columns:1fr;}
 }
+.nf-transfer-section {display:grid;gap:10px;}
+.nf .nf-transfer-trigger {display:flex;align-items:center;justify-content:center;gap:10px;background:#e3eee1;color:#214a35;border:1px solid #d0dfcd;min-height:48px;font-weight:700;}
+.nf .nf-transfer-form {grid-template-columns:repeat(2,minmax(0,1fr));padding:16px;grid-column:1/-1;}
+.nf-transfer-preview {grid-column:1/-1;display:grid;gap:7px;background:#f2f6ef;padding:13px;border-radius:12px;}
+.nf-transfer-preview div {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.nf-transfer-preview small,.nf-transfer-note,.nf-transfer-history small {color:#66776b;font-size:.8rem;}
+.nf-transfer-note,.nf-transfer-form [role="alert"] {grid-column:1/-1;}
+.nf .nf-transfer-form .nf-transfer-back {background:white;color:#214a35;border-color:#d0dfcd;}
+.nf-transfer-history article small {display:block;}
+.nf-transfer-history article button {margin-left:auto;}
+@media(max-width:480px){.nf .nf-transfer-form {grid-template-columns:1fr;}}
