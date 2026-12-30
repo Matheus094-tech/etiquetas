@@ -128,3 +128,5 @@
   .nf-period label {gap:10px;}
 }
 @media(max-width:350px) { .nf-heading {flex-wrap:wrap;} .nf-book-picker {max-width:100%; width:100%;} }
+.nf .nf-alert {color:#8a4720;}
+@media(max-width:350px) { .nf nav button {font-size:.56rem;} }
