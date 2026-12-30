@@ -1,5 +1,7 @@
 export type Entry = {
   id: string;
+  account_id?: string | null;
+  paid_on?: string | null;
   due_on: string;
   description: string;
   amount_cents: number;

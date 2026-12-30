@@ -17,11 +17,14 @@ export function summarize(data: Entry[], today: string, book = cash) {
   return {due, dueTotal:sum(due), overdue, overdueTotal:sum(overdue), nextIncome:next[0]?.due_on,
     nextIncomeTotal:sum(next.filter(x=>x.due_on===next[0]?.due_on)), last};
 }
+export function cardName(description:string) {
+  return description.slice(invoice.length).split(" · ")[0].trim();
+}
 export function cardGroups(data:Entry[],today:string) {
   const groups = new Map<string,Entry[]>();
   for (const r of data) {
     if (r.notes!==cash || r.kind!=="expense" || r.status==="cancelled" || !r.description.startsWith(invoice)) continue;
-    const name=r.description.slice(invoice.length).replace(/ · \d+\/\d+$/,"").trim();
+    const name=cardName(r.description);
     if (!name) continue;
     groups.set(name,[...(groups.get(name)??[]),r]);
   }
