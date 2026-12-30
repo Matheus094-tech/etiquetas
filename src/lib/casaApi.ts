@@ -13,6 +13,7 @@ const client = createClient(
   { auth: { allowAnonymous: true } },
 );
 const DATA_URL = NEON_URL.replace(".c-2.", ".apirest.c-2.");
+const AUTH_URL = NEON_URL.replace(".c-2.", ".neonauth.c-2.") + "/auth";
 
 export type Session = {
   access_token: string;
@@ -47,16 +48,30 @@ function setSession(next: Session | null) {
   session = next;
   for (const callback of listeners) callback(next);
 }
-function fromAuthSession(raw: unknown, userOverride?: unknown): Session | null {
+async function fromAuthSession(raw: unknown, userOverride?: unknown): Promise<Session | null> {
   if (!raw || typeof raw !== "object") return null;
   const s = raw as Record<string, unknown>;
   const u = (userOverride ?? s.user) as Record<string, unknown> | undefined;
   if (!u?.id || typeof u.id !== "string") return null;
-  const accessToken = s.access_token;
-  if (typeof accessToken !== "string" || !accessToken) return null;
+  // O access_token do adaptador Supabase pode ser o token opaco de sessão
+  // do Better Auth. A Data API precisa do JWT assinado pelo Neon.
+  const response = await fetch(`${AUTH_URL}/token`, {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Não foi possível autorizar a sessão. Entre novamente.");
+  const { token: accessToken } = await response.json();
+  if (typeof accessToken !== "string" || accessToken.split(".").length !== 3) {
+    throw new Error("Sessão sem token de autorização.");
+  }
+  const payload = accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const claims = JSON.parse(atob(payload)) as { sub?: string; exp?: number };
+  if (claims.sub !== u.id || typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) {
+    throw new Error("Sessão sem autorização válida.");
+  }
   return {
     access_token: accessToken,
-    expires_at: typeof s.expires_at === "number" ? s.expires_at * 1000 : Date.now() + 13 * 60_000,
+    expires_at: claims.exp * 1000,
     user: { id: u.id, email: typeof u.email === "string" ? u.email : undefined },
   };
 }
@@ -65,7 +80,7 @@ export async function restoreSession() {
   try {
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
-    const restored = fromAuthSession(data.session, (data as { user?: unknown }).user);
+    const restored = await fromAuthSession(data.session, (data as { user?: unknown }).user);
     if (restored?.user.email) rememberHouseholdAlias(restored.user.email);
     setSession(restored);
   } catch {
@@ -75,7 +90,7 @@ export async function restoreSession() {
 export async function login(email: string, password: string) {
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
-  const logged = fromAuthSession(data.session, (data as { user?: unknown }).user);
+  const logged = await fromAuthSession(data.session, (data as { user?: unknown }).user);
   if (!logged) {
     await restoreSession();
     if (!session) throw new Error("Não foi possível obter sessão do Neon.");
@@ -144,10 +159,9 @@ export async function activateHouseholdAccount(input: string, code: string, pass
     // Se a consulta ainda não estiver pronta, a RPC segura fará a vinculação.
   }
   try {
-    const { error: claimError } = await client.rpc("claim_household_activation", {
+    await apiRequest("POST", "rpc/claim_household_activation", {
       p_username: username, p_code: cleanCode,
     });
-    if (claimError) throw new Error(claimError.message);
     localStorage.setItem(LOCAL_ALIAS_PREFIX + username, email);
   } catch (reason) {
     throw new Error(reason instanceof Error
@@ -168,9 +182,10 @@ export async function changePassword(_currentPassword: string, _nextPassword: st
   throw new Error("Troca de senha ainda indisponível no Neon. Solicite uma redefinição administrativa.");
 }
 async function token(): Promise<string> {
+  if (session && session.expires_at > Date.now() + 30_000) return session.access_token;
   const { data, error } = await client.auth.getSession();
   if (error || !data.session) { setSession(null); throw new Error("Sua sessão expirou. Entre novamente."); }
-  const next = fromAuthSession(data.session, (data as { user?: unknown }).user);
+  const next = await fromAuthSession(data.session, (data as { user?: unknown }).user);
   if (!next) throw new Error("Sessão sem token de autorização.");
   setSession(next);
   return next.access_token;
@@ -201,10 +216,8 @@ function params(values: Record<string, string>) {
   return new URLSearchParams(values).toString();
 }
 export async function getHouses() {
-  const { data, error } = await client.from("houses")
-    .select("id,name,created_at").order("created_at", { ascending: true });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as House[];
+  // Após a consulta pública do login, use o token da sessão do morador.
+  return apiRequest<House[]>("GET", "houses?select=id,name,created_at&order=created_at.asc");
 }
 export async function createHouse(name: string) {
   const user = getSession()?.user;
