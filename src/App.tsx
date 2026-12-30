@@ -1,6 +1,7 @@
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { FinancePage } from "./pages/FinancePage";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
-import { AuthProvider, HouseProvider, useAuth, useHouse } from "./app/CasaProviders";
+import { AuthProvider, HouseProvider, useHouse } from "./app/CasaProviders";
 import { casaConfigured } from "./lib/casaApi";
 import { DashboardPage } from "./pages/DashboardPage";
 import { HouseOnboarding } from "./pages/HouseOnboarding";
@@ -11,10 +12,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { ActivatePage } from "./pages/ActivatePage";
 import { SettingsPage } from "./pages/SettingsPage";
 
-function RequireAuth() {
-  const { session } = useAuth();
-  return session ? <Outlet /> : <Navigate to="/login" replace />;
-}
+import { PasswordGate } from "./app/PasswordGate";
 function HouseLayout() {
   const { loading, error, house } = useHouse();
   if (loading) return <main className="casa-onboarding"><p>Carregando nossa Casa…</p></main>;
@@ -28,9 +26,10 @@ function FullCasaApp() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/ativar" element={<ActivatePage />} />
-        <Route element={<RequireAuth />}>
+        <Route element={<PasswordGate />}>
           <Route element={<HouseProvider><HouseLayout /></HouseProvider>}>
             <Route index element={<DashboardPage />} />
+            <Route path="/financas" element={<FinancePage />} />
             <Route path="/estoque" element={<InventoryPage />} />
             <Route path="/locais" element={<LocationsPage />} />
             <Route path="/etiquetas" element={<LabelsPage />} />

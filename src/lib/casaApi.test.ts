@@ -14,10 +14,21 @@ vi.mock("@neon/neon-js/supabase", () => ({
   createClient: vi.fn(() => ({ auth: authMock, ...databaseMock })),
 }));
 const fakeSession = {
-  access_token: "neon-jwt-test",
+  access_token: "opaque-session-token",
   expires_at: Math.floor(Date.now() / 1000) + 900,
   user: { id: "user-123", email: "matheus@users.casa-nexo.example" },
 };
+// The authentication adapter exposes an opaque session token. The Data API
+// must receive a separate JWT from /auth/token. This is synthetic, never live.
+function makeJwt(sub = "user-123", exp = Math.floor(Date.now() / 1000) + 900) {
+  return "test." + btoa(JSON.stringify({ sub, exp })).replace(/=/g, "")
+    .replace(/\+/g, "-").replace(/\//g, "_") + ".test";
+}
+let jwt: string;
+const fetchMock = vi.fn<(url: string, options?: RequestInit) => Promise<ReturnType<typeof response>>>();
+const authUrl = "https://ep-test.neonauth.c-2.sa-east-1.aws.neon.tech/casa_nexo/auth";
+const restUrl = "https://ep-test.apirest.c-2.sa-east-1.aws.neon.tech/casa_nexo/rest/v1";
+const houseQuery = restUrl + "/houses?select=id,name,created_at&order=created_at.asc";
 function response(body: unknown, status = 200) {
   return {
     ok: status >= 200 && status < 300,
@@ -34,10 +45,18 @@ beforeEach(() => {
   authMock.signInWithPassword.mockReset().mockResolvedValue({ data: { session: fakeSession }, error: null });
   authMock.signUp.mockReset().mockResolvedValue({ data: { user: fakeSession.user }, error: null });
   authMock.signOut.mockReset().mockResolvedValue({ error: null });
-  databaseMock.from.mockReset().mockImplementation(() => ({
-    select: vi.fn(() => ({ order: vi.fn().mockResolvedValue({ data: [{ id: "casa-1", name: "Nossa Casa" }], error: null }) })),
-  }));
-  databaseMock.rpc.mockReset().mockResolvedValue({ data: "casa-123", error: null });
+  databaseMock.from.mockReset();
+  databaseMock.rpc.mockReset().mockImplementation(async (name: string) => {
+    if (name === "check_household_activation") return { data: true, error: null };
+    throw new Error("Unexpected RPC: " + name);
+  });
+  jwt = makeJwt();
+  fetchMock.mockReset().mockImplementation(async (url) => {
+    if (url === authUrl + "/token") return response({ token: jwt });
+    if (url === houseQuery) return response([{ id: "casa-1", name: "Nossa Casa" }]);
+    throw new Error("Unexpected HTTP request: " + url);
+  });
+  vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,7 +69,11 @@ describe("Casa Nexo no Neon", () => {
     expect(getSession()).toBeNull();
     await restoreSession();
     expect(getSession()?.user.id).toBe("user-123");
-    expect(getSession()?.access_token).toBe("neon-jwt-test");
+    expect(getSession()?.access_token).toBe(jwt);
+    expect(getSession()?.access_token).not.toBe(fakeSession.access_token);
+    expect(fetchMock).toHaveBeenCalledWith(authUrl + "/token", {
+      credentials: "include", cache: "no-store",
+    });
   });
   it("recupera o alias técnico após a sessão de uma ativação parcial", async () => {
     const email = "matheus.setup.b01e85eb717de90d8603850a@users.casa-nexo.example";
@@ -69,45 +92,89 @@ describe("Casa Nexo no Neon", () => {
       email: "matheus@users.casa-nexo.example", password: "senha-temporaria",
     });
   });
-  it("consulta as Casas pelo cliente Neon que administra o JWT", async () => {
+  it("consulta as Casas pela Data API com o JWT do morador", async () => {
     const { getHouses } = await import("./casaApi");
     expect((await getHouses())[0].name).toBe("Nossa Casa");
-    expect(databaseMock.from).toHaveBeenCalledWith("houses");
+    expect(fetchMock).toHaveBeenCalledWith(houseQuery, expect.objectContaining({
+      method: "GET", headers: expect.objectContaining({ Authorization: "Bearer " + jwt }),
+    }));
+    expect(databaseMock.from).not.toHaveBeenCalled();
   });
   it("mantém API REST protegida por JWT sem chave Supabase", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(response([]));
-    vi.stubGlobal("fetch", fetchMock);
-    const { apiRequest } = await import("./casaApi");
+    const { apiRequest, restoreSession } = await import("./casaApi");
+    await restoreSession();
+    fetchMock.mockResolvedValueOnce(response([]));
     await apiRequest("GET", "products?select=id");
-    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, options] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(url).toContain(".apirest.c-2.sa-east-1.aws.neon.tech/casa_nexo/rest/v1/products");
-    expect((options.headers as Record<string, string>).Authorization).toBe("Bearer neon-jwt-test");
+    expect((options.headers as Record<string, string>).Authorization).toBe("Bearer " + jwt);
     expect((options.headers as Record<string, string>)).not.toHaveProperty("apikey");
   });
   it("não movimenta quantidade nula", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
     const { changeStock } = await import("./casaApi");
     await expect(changeStock("lote", 0, "ajuste")).rejects.toThrow("Quantidade inválida");
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it("envia fotos apenas pelo endpoint autenticado da Netlify", async () => {
     const path = "11111111-1111-4111-8111-111111111111/products/22222222-2222-4222-8222-222222222222-33333333-3333-4333-8333-333333333333.jpg";
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ path }, 201))
+    const { uploadProductPhoto, signedProductPhoto, restoreSession } = await import("./casaApi");
+    await restoreSession();
+    fetchMock.mockResolvedValueOnce(response({ path }, 201))
       .mockResolvedValueOnce(response([]));
-    vi.stubGlobal("fetch", fetchMock);
-    const { uploadProductPhoto, signedProductPhoto } = await import("./casaApi");
     await expect(uploadProductPhoto("house", "product", new File(["x"], "x.jpg", { type: "image/jpeg" })))
       .resolves.toBe(path);
-    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, options] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(url).toContain("/.netlify/functions/product-photo");
-    expect((options.headers as Record<string, string>).Authorization).toBe("Bearer neon-jwt-test");
+    expect((options.headers as Record<string, string>).Authorization).toBe("Bearer " + jwt);
     await expect(signedProductPhoto("other/path")).rejects.toThrow("inválido");
   });
-  it("desativa a troca de senha legada até haver endpoint seguro", async () => {
-    const { changePassword } = await import("./casaApi");
-    await expect(changePassword("senha-antiga", "senha-nova")).rejects.toThrow("indisponível");
+  it("bloqueia a troca de senha sem sessão ou senha forte e diferente", async () => {
+    const { changePassword, restoreSession } = await import("./casaApi");
+    await expect(changePassword("senha-antiga", "senha-nova-forte")).rejects.toThrow("Entre na sua conta");
+    await restoreSession();
+    fetchMock.mockClear();
+    await expect(changePassword("senha-antiga", "curta")).rejects.toThrow("12 caracteres");
+    await expect(changePassword("senha-antiga-longa", "senha-antiga-longa")).rejects.toThrow("12 caracteres");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("altera a senha pelo Neon e encerra sessões anteriores", async () => {
+    const { changePassword, restoreSession, getSession } = await import("./casaApi");
+    await restoreSession();
+    fetchMock.mockResolvedValueOnce(response({}));
+    await changePassword("senha-antiga", "senha-nova-forte");
+    expect(fetchMock).toHaveBeenCalledWith(authUrl + "/change-password", expect.objectContaining({
+      method: "POST", credentials: "include", cache: "no-store",
+      body: JSON.stringify({ currentPassword: "senha-antiga", newPassword: "senha-nova-forte", revokeOtherSessions: true }),
+    }));
+    expect(authMock.signOut).toHaveBeenCalled();
+    expect(getSession()).toBeNull();
+  });
+  it("mantém sessão quando o endpoint de troca ainda não está disponível", async () => {
+    const { changePassword, restoreSession, getSession } = await import("./casaApi");
+    await restoreSession();
+    fetchMock.mockResolvedValueOnce(response({}, 404));
+    await expect(changePassword("senha-antiga", "senha-nova-forte")).rejects.toThrow("não está disponível");
+    expect(getSession()?.access_token).toBe(jwt);
+    expect(authMock.signOut).not.toHaveBeenCalled();
+  });
+  it("recusa JWT de outra identidade ou vencido", async () => {
+    const { restoreSession, getSession } = await import("./casaApi");
+    for (const token of [makeJwt("other-user"), makeJwt("user-123", 1)]) {
+      fetchMock.mockResolvedValueOnce(response({ token }));
+      await restoreSession();
+      expect(getSession()).toBeNull();
+    }
+  });
+  it("verifica estado de segurança no servidor e recusa status inesperado", async () => {
+    const { getPasswordAccessState, restoreSession } = await import("./casaApi");
+    await restoreSession();
+    fetchMock.mockResolvedValueOnce(response("change_required"))
+      .mockResolvedValueOnce(response("unknown"));
+    expect(await getPasswordAccessState()).toBe("change_required");
+    expect(fetchMock).toHaveBeenCalledWith(restUrl + "/rpc/password_access_state", expect.objectContaining({
+      method: "POST", body: "{}", headers: expect.objectContaining({ Authorization: "Bearer " + jwt }),
+    }));
+    await expect(getPasswordAccessState()).rejects.toThrow("segurança da conta");
   });
   it("solicita JWT anônimo apenas para consulta de identidade antes do login", async () => {
     const neonModule = await import("@neon/neon-js/supabase");
@@ -133,7 +200,7 @@ describe("Casa Nexo no Neon", () => {
   it("não cria contas quando a senha de ativação é fraca", async () => {
     const { activateHouseholdAccount } = await import("./casaApi");
     await expect(activateHouseholdAccount("matheus", "codigo_teste", "abc"))
-      .rejects.toThrow("8 caracteres");
+      .rejects.toThrow("12 a 128 caracteres");
     expect(authMock.signUp).not.toHaveBeenCalled();
   });
   it("não resolve usuários fora da lista fechada de moradores", async () => {
@@ -142,9 +209,9 @@ describe("Casa Nexo no Neon", () => {
   });
 
   it("registra a senha no Neon e vincula a Casa somente após confirmação pelo banco", async () => {
-    databaseMock.from.mockImplementationOnce(() => ({
-      select: vi.fn(() => ({ order: vi.fn().mockResolvedValue({ data: [], error: null }) })),
-    }));
+    fetchMock.mockResolvedValueOnce(response({ token: jwt }))
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response("casa-123"));
     const digest = new Uint8Array(32).fill(0xab);
     vi.stubGlobal("crypto", { subtle: { digest: vi.fn().mockResolvedValue(digest.buffer) } });
 
@@ -154,23 +221,38 @@ describe("Casa Nexo no Neon", () => {
       email: "matheus.setup.abababababababababababab@users.casa-nexo.example",
       password: "SenhaLongaPrivada123!",
     }));
-    expect(databaseMock.rpc).toHaveBeenCalledWith("claim_household_activation", {
+    expect(databaseMock.rpc).toHaveBeenCalledWith("check_household_activation", {
       p_username: "matheus", p_code: "codigo-ficticio",
     });
+    expect(fetchMock).toHaveBeenCalledWith(restUrl + "/rpc/claim_household_activation", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ p_username: "matheus", p_code: "codigo-ficticio" }),
+      headers: expect.objectContaining({ Authorization: "Bearer " + jwt }),
+    }));
     expect(localStorage.getItem("casa-nexo-neon-identity-v1-matheus"))
       .toBe("matheus.setup.abababababababababababab@users.casa-nexo.example");
     expect(JSON.stringify(localStorage)).not.toContain("SenhaLongaPrivada123!");
     expect(JSON.stringify(localStorage)).not.toContain("codigo-ficticio");
   });
-  it("retoma ativação já vinculada sem criar uma segunda Casa", async () => {
+  it("não reivindica outra Casa quando a consulta autenticada já retorna uma Casa", async () => {
     const digest = new Uint8Array(32).fill(0xab);
     vi.stubGlobal("crypto", { subtle: { digest: vi.fn().mockResolvedValue(digest.buffer) } });
     const { activateHouseholdAccount } = await import("./casaApi");
     await activateHouseholdAccount("matheus", "codigo-ficticio", "SenhaLongaPrivada123!");
-    expect(databaseMock.from).toHaveBeenCalledWith("houses");
-    expect(databaseMock.rpc).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(houseQuery, expect.objectContaining({ method: "GET" }));
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/claim_household_activation"))).toBe(false);
+    expect(databaseMock.rpc).toHaveBeenCalledWith("check_household_activation", {
+      p_username: "matheus", p_code: "codigo-ficticio",
+    });
     expect(localStorage.getItem("casa-nexo-neon-identity-v1-matheus"))
       .toBe("matheus.setup.abababababababababababab@users.casa-nexo.example");
+  });
+  it("recusa código utilizado ou expirado antes de criar conta", async () => {
+    databaseMock.rpc.mockResolvedValueOnce({ data: false, error: null });
+    const { activateHouseholdAccount } = await import("./casaApi");
+    await expect(activateHouseholdAccount("stephany", "codigo-expirado", "SenhaLongaPrivada123!"))
+      .rejects.toThrow("inválida, utilizada ou expirada");
+    expect(authMock.signUp).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
   it("não mantém sessão após logout", async () => {
     const { getSession, login, logout } = await import("./casaApi");

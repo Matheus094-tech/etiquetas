@@ -5,7 +5,7 @@ import { activateHouseholdAccount } from "../lib/casaApi";
 import "../styles/casa.css";
 
 export function ActivatePage() {
-  const { session } = useAuth();
+  const { session, signOut } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState<"matheus" | "stephany">("matheus");
   const [code, setCode] = useState("");
@@ -23,8 +23,8 @@ export function ActivatePage() {
       setError("As duas senhas devem ser iguais.");
       return;
     }
-    if (password.length < 8) {
-      setError("A senha precisa ter pelo menos 8 caracteres.");
+    if (password.length < 12) {
+      setError("A senha precisa ter pelo menos 12 caracteres.");
       return;
     }
     setBusy(true);
@@ -35,6 +35,7 @@ export function ActivatePage() {
       setCode("");
       navigate("/", { replace: true });
     } catch (reason) {
+      await signOut();
       setError(reason instanceof Error ? reason.message : "Falha na ativação.");
     } finally {
       setBusy(false);
@@ -46,8 +47,7 @@ export function ActivatePage() {
       <div className="casa-auth__card">
         <span className="casa-eyebrow">Nossa Casa · Primeiro acesso</span>
         <h1>Casa Nexo</h1>
-        <p>Crie sua senha em segurança. Ela será enviada diretamente ao Neon Auth
-          e não será compartilhada comigo nem salva no código do projeto.</p>
+        <p>Use sua senha provisória para criar a senha definitiva da Casa.</p>
         <h2>Ativar minha conta</h2>
         <form className="casa-form" onSubmit={(event) => { void submit(event); }}>
           <label>Quem está ativando?
@@ -57,20 +57,20 @@ export function ActivatePage() {
               <option value="stephany">Stephany</option>
             </select>
           </label>
-          <label>Código individual de ativação
-            <input type="text" autoCapitalize="none" autoCorrect="off" required
+          <label>Senha provisória individual
+            <input type="password" autoCapitalize="none" autoCorrect="off" required
               autoComplete="off" value={code} maxLength={128}
               onChange={(event) => setCode(event.target.value)}
-              placeholder="Código de uso único" />
+              placeholder="Senha de uso único" />
           </label>
           <label>Escolha sua senha
-            <input type="password" minLength={8} maxLength={128} required
+            <input type="password" minLength={12} maxLength={128} required
               autoComplete="new-password" value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="Mínimo de 8 caracteres" />
+              placeholder="Mínimo de 12 caracteres" />
           </label>
           <label>Confirme sua senha
-            <input type="password" minLength={8} maxLength={128} required
+            <input type="password" minLength={12} maxLength={128} required
               autoComplete="new-password" value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)} />
           </label>
@@ -80,7 +80,7 @@ export function ActivatePage() {
           </button>
         </form>
         <p className="casa-hint" style={{ marginTop: "1rem" }}>
-          O código só serve para esta ativação, expira em 48 horas e não
+          A senha provisória só serve para esta ativação, expira em 48 horas e não
           deve ser compartilhado. Após ativar, entre apenas com usuário e senha.
         </p>
         <Link to="/login" className="casa-link">Já ativei minha conta → Entrar</Link>

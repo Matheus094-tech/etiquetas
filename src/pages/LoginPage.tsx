@@ -1,18 +1,28 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../app/CasaProviders";
-import { loginHousehold } from "../lib/casaApi";
+import { activateHouseholdAccount, checkFirstAccessCode, loginHousehold } from "../lib/casaApi";
 import "../styles/casa.css";
+import { FirstAccessPage } from "./FirstAccessPage";
+import { NexoBrand, NexoIcon } from "../app/AppShell";
 
 export function LoginPage() {
-  const { session } = useAuth();
+  const { session, signOut } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [firstAccess, setFirstAccess] = useState(false);
 
-  if (session) return <Navigate to="/" replace />;
+  if (firstAccess) return <FirstAccessPage name={username.trim()} provisional={password}
+    onSave={async(code,next)=>{
+      try { await activateHouseholdAccount(username,code,next); setPassword(""); setFirstAccess(false); navigate("/",{replace:true}); }
+      catch (error) { await signOut(); throw error; }
+    }} onExit={()=>{setPassword("");setFirstAccess(false);if(session)void signOut();}}/>;
+  if (session && !busy) return <Navigate to="/" replace />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,8 +33,12 @@ export function LoginPage() {
       navigate("/", { replace: true });
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "";
+      if (message === "Conta ainda não ativada.") {
+        try { if (await checkFirstAccessCode(username,password)) {setFirstAccess(true);return;} }
+        catch (error) {setError(error instanceof Error ? error.message : "Falha na verificação.");return;}
+      }
       setError(message === "Conta ainda não ativada."
-        ? "Esta conta ainda não foi ativada. Use o link Primeiro acesso abaixo."
+        ? "Senha provisória inválida ou expirada. Solicite uma nova senha."
         : message === "Não foi possível consultar a conta. Tente novamente."
           ? message
           : "Usuário ou senha incorretos.");
@@ -36,11 +50,10 @@ export function LoginPage() {
   return (
     <main className="casa-auth">
       <div className="casa-auth__card">
-        <span className="casa-eyebrow">M&S · Um produto MB Software</span>
-        <h1>Casa Nexo</h1>
-        <p>O que temos, o que falta e o que precisamos comprar. Tudo em um só lugar.</p>
-        <h2>Entrar na nossa Casa</h2>
-        <p className="casa-hint">Acesse em qualquer dispositivo com seu usuário e senha.</p>
+        <NexoBrand />
+        <h1>Bem-vindo de volta</h1>
+        <p>Entre para acompanhar as finanças e organizar a casa.</p>
+        {location.state?.passwordChanged && <p className="casa-alert casa-alert--success" role="status">Senha alterada! Entre com sua nova senha.</p>}
         <form className="casa-form" onSubmit={submit}>
           <label htmlFor="casa-username">
             Usuário
@@ -51,20 +64,23 @@ export function LoginPage() {
           </label>
           <label htmlFor="casa-password">
             Senha
-            <input id="casa-password" type="password" minLength={8}
-              autoComplete="current-password" value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required placeholder="Sua senha" />
+            <span className="nexo-password">
+              <input id="casa-password" type={visible ? "text" : "password"} minLength={8} maxLength={128}
+                autoComplete="current-password" value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required placeholder="Sua senha ou senha provisória" />
+              <button type="button" aria-label={visible ? "Ocultar senha" : "Mostrar senha"} aria-pressed={visible} onClick={() => setVisible(v => !v)}><NexoIcon name="eye" /></button>
+            </span>
           </label>
           {error && <p className="casa-alert casa-alert--error" role="alert">{error}</p>}
           <button className="casa-primary" disabled={busy}>
             {busy ? "Entrando…" : "Entrar"}
           </button>
         </form>
-        <p className="casa-hint" style={{ marginTop: "1rem" }}>
-          Acesso reservado aos moradores. Já ativou sua conta?
-        </p>
-        <Link to="/ativar" className="casa-link">Primeiro acesso? Criar minha senha →</Link>
+        <div className="nexo-login-footer">
+          <p>Primeiro acesso? Entre acima com sua senha provisória.</p>
+          <Link to="/ativar" className="casa-link">Tenho um código de ativação</Link>
+        </div>
       </div>
     </main>
   );
