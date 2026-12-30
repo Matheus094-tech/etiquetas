@@ -72,3 +72,14 @@ WHERE a.username='matheus' AND c.password IS NOT NULL ON CONFLICT(user_id) DO NO
 -- cryptographically random code off-repository and update only the unclaimed
 -- activation row with its SHA-256 hex and a new 48-hour expiry. Never store
 -- the code itself alongside the migration.
+-- Provisioning an additional resident: generate the activation code and a
+-- separate high-entropy temporary password outside source control. If sign-up
+-- is disabled, enable it only for the administrator's provisioning window and
+-- restore the original setting immediately afterwards. Claim membership and
+-- mark the new account before sharing its temporary password.
+-- INSERT INTO private.password_rotation(user_id,original_fingerprint)
+-- SELECT a.claimed_by, sha256(convert_to(c.password,'UTF8'))
+-- FROM private.household_activation a JOIN neon_auth.account c
+--   ON c."userId"=a.claimed_by AND c."providerId"='credential'
+-- WHERE a.username='<resident>' AND c.password IS NOT NULL
+-- ON CONFLICT(user_id) DO NOTHING;

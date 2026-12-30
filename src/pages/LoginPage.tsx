@@ -78,8 +78,8 @@ export function LoginPage() {
           </button>
         </form>
         <div className="nexo-login-footer">
-          <p>Primeiro acesso?</p>
-          <Link to="/ativar" className="casa-link">Usar senha provisória</Link>
+          <p>Primeiro acesso? Entre acima com sua senha provisória.</p>
+          <Link to="/ativar" className="casa-link">Tenho um código de ativação</Link>
         </div>
       </div>
     </main>

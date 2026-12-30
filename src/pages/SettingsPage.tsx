@@ -68,7 +68,7 @@ export function SettingsPage() {
       </div>
       <div className="casa-panel">
         <h3>Segurança da conta</h3>
-        <p className="casa-hint">Troque a senha temporária antes de cadastrar dados reais. Você precisará entrar novamente após salvar.</p>
+        <p className="casa-hint">Altere sua senha quando precisar. Após salvar, você precisará entrar novamente.</p>
         <form className="casa-form" style={{marginTop: "1rem"}} onSubmit={async event => {
           event.preventDefault();
           const f = new FormData(event.currentTarget);
