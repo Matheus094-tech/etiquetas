@@ -153,3 +153,11 @@ test("despesa na tela inicial registra sem navegar e transferência não vira de
  expect(await screen.findByRole("status")).toBeTruthy();
  cleanup();
 });
+test("atalho de despesa abre lançamento compartilhado sem gravar automaticamente", async () => {
+  const api=vi.mocked(apiRequest);
+  api.mockReset().mockResolvedValueOnce([{id:"s",scope:"shared"}]).mockResolvedValue([]);
+  render(<FinancePage initialAction="despesa"/>);
+  await screen.findByText("Registrar despesa");
+  expect(api.mock.calls.some(call=>call[0]==="POST")).toBe(false);
+  cleanup();
+});

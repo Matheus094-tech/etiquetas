@@ -36,7 +36,7 @@ export function SettingsPage() {
   return (
     <section className="casa-section">
       <div className="casa-section__heading">
-        <div><span className="casa-eyebrow">Nossa Casa, nossas regras</span>
+        <div>
           <h2>Configurações</h2><p>Convide outro morador e gerencie sua sessão.</p></div>
       </div>
       <div className="casa-panel casa-form">
@@ -47,7 +47,7 @@ export function SettingsPage() {
             {houses.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
           </select>
         </label>}
-        <p>Matheus e Stephany já foram cadastrados na estrutura da mesma Casa no Neon. Nenhum convite é necessário para vocês dois. O recurso abaixo fica disponível para futuras inclusões de moradores.</p>
+        <p>Matheus e Stephany já têm acesso à casa. Gere um convite somente para incluir outro morador.</p>
         <button className="casa-secondary" onClick={() => { void generateInvite(); }} disabled={busy}>
           {busy ? "Gerando…" : "Gerar convite"}
         </button>

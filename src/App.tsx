@@ -1,5 +1,5 @@
 import { FinancePage } from "./pages/FinancePage";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
 import { AuthProvider, HouseProvider, useHouse } from "./app/CasaProviders";
 import { casaConfigured } from "./lib/casaApi";
@@ -20,6 +20,11 @@ function HouseLayout() {
   if (!house) return <HouseOnboarding />;
   return <AppShell homeMode />;
 }
+function FinanceRoute() {
+  const [params] = useSearchParams();
+  const action = params.get("acao") || "";
+  return <FinancePage key={action} initialAction={action}/>;
+}
 function FullCasaApp() {
   return (
     <AuthProvider>
@@ -29,7 +34,7 @@ function FullCasaApp() {
         <Route element={<PasswordGate />}>
           <Route element={<HouseProvider><HouseLayout /></HouseProvider>}>
             <Route index element={<DashboardPage />} />
-            <Route path="/financas" element={<FinancePage />} />
+            <Route path="/financas" element={<FinanceRoute />} />
             <Route path="/estoque" element={<InventoryPage />} />
             <Route path="/locais" element={<LocationsPage />} />
             <Route path="/etiquetas" element={<LabelsPage />} />

@@ -36,3 +36,30 @@
   .nexo-brand__mark {width:36px;height:36px;border-radius:12px;}
 }
 @media(max-width:360px) { .shell--home .shell__nav-link { font-size:.59rem; } }
+
+/* Casa MS · shared visual system */
+.shell--home { --ms-ink:#173C32; --ms-muted:#596B60; --ms-paper:#F5F5EF; --ms-accent:#DDEFBC; --ms-line:#E0E5DA; --color-ink:var(--ms-ink); --color-muted:var(--ms-muted); --color-paper:var(--ms-paper); --color-border:var(--ms-line); --color-border-strong:#BBC9BA; background:var(--ms-paper); color:var(--ms-ink); }
+.nexo-brand {font-size:1.48rem;font-weight:550;letter-spacing:-.06em;gap:.65rem;color:#173C32;}
+.nexo-brand strong {font-weight:850;}
+.nexo-brand__mark {width:44px;height:44px;object-fit:contain;border-radius:11px;background:transparent;}
+.shell__profile {display:grid;place-items:center;width:44px;height:44px;border:1px solid #DDE4D9;border-radius:50%;color:#173C32;text-decoration:none;}
+.shell__more {display:none;}
+.shell--home .shell__header {background:#FDFDF9;}
+.shell--home .shell__nav-link--active {background:#DDEFBC;color:#173C32;}
+.shell--home .shell__nav-link {color:#536658;}
+.shell--home .shell__nav-link--active {color:#173C32;}
+@media(min-width:900px){.shell--home .shell__profile{display:none;}.shell--home{grid-template-columns:224px minmax(0,1fr);}.shell--home .shell__header{padding-top:2rem;}.shell--home .shell__main{max-width:1160px;}}
+@media(max-width:899px){
+ .shell--home .shell__header{padding:.75rem 1.05rem;}
+ .shell--home .shell__nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:.45rem .65rem max(.55rem,env(safe-area-inset-bottom));background:#FDFDF9;}
+ .shell--home .shell__nav-link{font-size:.76rem;min-height:54px;gap:.28rem;border-radius:14px;}
+ .shell--home .shell__nav-desktop-more{display:none;}
+ .shell__more{display:block;min-width:0;}
+ .shell__more summary{cursor:pointer;list-style:none;}
+ .shell__more summary::-webkit-details-marker{display:none;}
+ .shell__more-panel{position:absolute;right:12px;bottom:calc(100% + 10px);background:#fff;border:1px solid #DDE4D8;border-radius:18px;padding:8px;width:min(270px,calc(100vw - 24px));box-shadow:0 16px 50px #173C3230;}
+ .shell__more-panel a{display:flex;align-items:center;gap:10px;text-decoration:none;padding:13px 10px;border-radius:10px;font-size:.92rem;font-weight:650;}
+ .shell__more-panel a svg:last-child{margin-left:auto;}
+ .shell__more-panel a:hover,.shell__more-panel a.active{background:#edf3e5;}
+ .shell--home .shell__main{padding:1.25rem 1rem calc(6rem + env(safe-area-inset-bottom));}
+}
