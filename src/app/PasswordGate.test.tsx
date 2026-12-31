@@ -6,7 +6,7 @@ import { getPasswordAccessState, changePassword } from "../lib/casaApi";
 const signOut = vi.fn();
 vi.mock("./CasaProviders",()=>({useAuth:()=>({session:{access_token:"jwt",user:{id:"test",email:"matheus@users.casa-nexo.example"}},signOut})}));
 vi.mock("../lib/casaApi",()=>({getPasswordAccessState:vi.fn(),changePassword:vi.fn()}));
-vi.mock("./AppShell",()=>({NexoBrand:()=> <span>Casa Nexo</span>,NexoIcon:()=>null}));
+vi.mock("./AppShell",()=>({NexoBrand:()=> <span>Casa MS</span>,NexoIcon:()=>null}));
 function entry(){render(<MemoryRouter initialEntries={["/financas"]}><Routes><Route element={<PasswordGate/>}><Route path="/financas" element={<div>Dados privados</div>}/></Route><Route path="/login" element={<div>Login</div>}/></Routes></MemoryRouter>);}
 beforeEach(()=>vi.resetAllMocks());
 afterEach(cleanup);

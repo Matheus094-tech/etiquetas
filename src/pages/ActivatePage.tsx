@@ -46,7 +46,7 @@ export function ActivatePage() {
     <main className="casa-auth">
       <div className="casa-auth__card">
         <span className="casa-eyebrow">Nossa Casa · Primeiro acesso</span>
-        <h1>Casa Nexo</h1>
+        <h1>Casa MS</h1>
         <p>Use sua senha provisória para criar a senha definitiva da Casa.</p>
         <h2>Ativar minha conta</h2>
         <form className="casa-form" onSubmit={(event) => { void submit(event); }}>

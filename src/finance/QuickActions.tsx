@@ -53,7 +53,7 @@ export function SettlementForm({entry,accounts,data,today,busy,error,onSave}:{en
   <label>Data de realização<input name="date" type="date" max={today} defaultValue={today} required/></label>
   {entry.notes===cash&&a&&<div className="nf-settle-preview"><span>Saldo da conta após o registro</span><b>{format(accountBalance(a,data)+Number(entry.amount_cents)*(expense?-1:1))}</b></div>}
   {error&&<p role="alert">{error}</p>}
-  <p className="nf-form-note">Confirme somente se o valor integral já {expense?"foi pago":"foi recebido"}. O Nexo não movimenta dinheiro.</p>
+  <p className="nf-form-note">Confirme somente se o valor integral já {expense?"foi pago":"foi recebido"}. A Casa MS não movimenta dinheiro.</p>
   <button disabled={busy}>{busy?"Salvando…":"Confirmar baixa"}</button>
  </form>;
 }

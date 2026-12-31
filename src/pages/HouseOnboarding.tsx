@@ -30,7 +30,7 @@ export function HouseOnboarding() {
     return (
       <main className="casa-onboarding">
         <div className="casa-panel">
-          <span className="casa-eyebrow">Casa Nexo · Acesso compartilhado</span>
+          <span className="casa-eyebrow">Casa MS · Acesso compartilhado</span>
           <h1>Sua Casa já existe</h1>
           <p>Olá, {displayUsername(session?.user.email)}. Sua conta está cadastrada na Nossa Casa.
             Se ela ainda não apareceu, atualize a sessão. Não crie outra Casa.</p>
@@ -49,7 +49,7 @@ export function HouseOnboarding() {
   return (
     <main className="casa-onboarding">
       <div className="casa-panel">
-        <span className="casa-eyebrow">Bem-vindo à Casa Nexo</span>
+        <span className="casa-eyebrow">Bem-vindo à Casa MS</span>
         <h1>Vamos organizar nossa Casa?</h1>
         <p>Você está conectado como {displayUsername(session?.user.email)}. Crie uma Casa ou entre usando o convite do outro morador.</p>
         {(error || loadError) && <p role="alert" className="casa-alert casa-alert--error">{error || loadError}</p>}

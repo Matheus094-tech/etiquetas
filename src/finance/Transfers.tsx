@@ -32,7 +32,7 @@ export function Transfers({accounts,data,today,busy,onRegister,onCancel}:Props) 
       <label>Descrição (opcional)<input name="description" maxLength={190} placeholder="Ex.: resgate do cofrinho"/></label>
       {preview&&<div className="nf-transfer-preview"><small>Saldo após o registro</small><div><span>{source.name}</span><b>{money(accountBalance(source,data)-amount)}</b></div><div><span>{destination.name}</span><b>{money(accountBalance(destination,data)+amount)}</b></div><small>O saldo líquido do casal não muda.</small></div>}
       {error&&<p role="alert">{error}</p>}
-      <p className="nf-transfer-note">Registre somente transferências já realizadas. Não registre novamente se os saldos já incluem essa movimentação. O Nexo não envia dinheiro nem inicia Pix.</p>
+      <p className="nf-transfer-note">Registre somente transferências já realizadas. Não registre novamente se os saldos já incluem essa movimentação. A Casa MS não envia dinheiro nem inicia Pix.</p>
       <button disabled={busy}>Confirmar transferência</button>
       <button type="button" className="nf-transfer-back" disabled={busy} onClick={()=>setOpen(false)}>Voltar</button>
     </form></QuickDialog>}
