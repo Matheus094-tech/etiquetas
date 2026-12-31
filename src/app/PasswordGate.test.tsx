@@ -23,11 +23,16 @@ describe("primeiro acesso",()=>{
    fireEvent.click(screen.getByRole("button",{name:"Salvar nova senha"}));
    await screen.findByRole("alert");
    expect(changePassword).not.toHaveBeenCalled();
-   fireEvent.change(screen.getByLabelText("Nova senha",{exact:true}),{target:{value:"a distinct strong password"}});
-   fireEvent.change(screen.getByLabelText("Confirme a nova senha"),{target:{value:"a distinct strong password"}});
+   fireEvent.change(screen.getByLabelText("Nova senha",{exact:true}),{target:{value:"Ab3!xyzQ9"}});
+   fireEvent.change(screen.getByLabelText("Confirme a nova senha"),{target:{value:"Ab3!xyzQ9"}});
+   fireEvent.submit(screen.getByRole("button",{name:"Salvar nova senha"}).closest("form")!);
+   await screen.findByText("Escolha uma senha de 10 a 128 caracteres.");
+   expect(changePassword).not.toHaveBeenCalled();
+   fireEvent.change(screen.getByLabelText("Nova senha",{exact:true}),{target:{value:"Ab3!xyzQ90"}});
+   fireEvent.change(screen.getByLabelText("Confirme a nova senha"),{target:{value:"Ab3!xyzQ90"}});
    vi.mocked(changePassword).mockResolvedValue(undefined);
    fireEvent.click(screen.getByRole("button",{name:"Salvar nova senha"}));
-   await waitFor(()=>expect(changePassword).toHaveBeenCalledWith("temporary1234","a distinct strong password"));
+   await waitFor(()=>expect(changePassword).toHaveBeenCalledWith("temporary1234","Ab3!xyzQ90"));
    await screen.findByText("Login");
  });
  it("libera a casa somente quando o servidor confirma",async()=>{
