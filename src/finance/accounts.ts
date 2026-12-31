@@ -1,4 +1,4 @@
-import { cash, flow, type Entry } from "./flow";
+import { cash, flow, isCardForecast, type Entry } from "./flow";
 
 export type Account = {
   id: string;
@@ -28,7 +28,7 @@ export function accountSummary(accounts: Account[], rows: Entry[], today: string
     const limit = account.overdraft_limit_cents == null ? null : Number(account.overdraft_limit_cents);
     const used = Math.max(0, -balance);
     const available = limit === null ? null : Math.max(0, limit - used);
-    const pending = rows.filter(r => r.notes === cash && r.status === "planned" && (r.account_id === account.id || r.kind==="transfer"&&r.destination_account_id===account.id) && r.due_on <= today);
+    const pending = rows.filter(r => r.notes === cash && r.status === "planned" && !isCardForecast(r) && (r.account_id === account.id || r.kind==="transfer"&&r.destination_account_id===account.id) && r.due_on <= today);
     const after = balance + pending.reduce((n,r) => n + accountEffect(r,account.id),0);
     return {...account, balance, limit, used, available, pending, after};
   });
@@ -55,7 +55,7 @@ export function withOpeningBalances(accounts: Account[], rows: Entry[], today: s
 export function cashWindow(accounts:Account[],rows:Entry[],today:string,days=14) {
  const end=new Date(today+"T12:00:00Z");end.setUTCDate(end.getUTCDate()+days);
  const through=end.toISOString().slice(0,10);
- const p=flow(withOpeningBalances(accounts,rows,today),today,through);
+ const p=flow(withOpeningBalances(accounts,rows.filter(r=>!isCardForecast(r)),today),today,through);
  const expenses=p.rows.filter(r=>r.kind==="expense");
  const incomes=p.rows.filter(r=>r.kind==="income");
  return {through,expenses,incomes,expenseTotal:expenses.reduce((n,r)=>n+Number(r.amount_cents),0),incomeTotal:incomes.reduce((n,r)=>n+Number(r.amount_cents),0),projected:p.balance,minimum:p.low,minimumDay:p.day};

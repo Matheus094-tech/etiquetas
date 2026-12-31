@@ -1,4 +1,4 @@
-import {cash, invoice, flow, type Entry} from "./flow";
+import {cash, invoice, flow, isCardForecast, type Entry} from "./flow";
 
 export function dateOffset(date: string, days: number) {
   const d = new Date(date+"T12:00:00Z");
@@ -9,7 +9,7 @@ export function summarize(data: Entry[], today: string, book = cash) {
   const planned = data.filter(x=>x.notes===book && x.status==="planned" && x.kind!=="transfer");
   const next = planned.filter(x=>x.kind==="income" && x.due_on>=today)
     .sort((a,b)=>a.due_on.localeCompare(b.due_on));
-  const due = planned.filter(x=>x.kind==="expense" && x.due_on<=dateOffset(today,7))
+  const due = planned.filter(x=>x.kind==="expense" && !isCardForecast(x) && x.due_on<=dateOffset(today,7))
     .sort((a,b)=>a.due_on.localeCompare(b.due_on));
   const overdue=due.filter(x=>x.due_on<today);
   const sum=(rows:Entry[])=>rows.reduce((n,r)=>n+Number(r.amount_cents),0);

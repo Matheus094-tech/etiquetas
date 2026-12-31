@@ -55,6 +55,8 @@ export function flow(data: Entry[], today: string, end: string, book = cash) {
   return { current, low, day, rows, balance };
 }
 
+export const cardForecast = "Previsão cartão · ";
+export const isCardForecast = (e: Entry) => e.kind === "expense" && e.description.startsWith(cardForecast);
 export const invoice = "Fatura · ";
 export const loan = "Parcela · ";
 export const format = (n: number) =>
@@ -80,7 +82,7 @@ export function parsePlan(raw: string, today: string): Entry[] {
       typeof due_on !== "string" ||
       !/^20\d\d-\d\d-\d\d$/.test(due_on) ||
       monthDate(due_on, 0) !== due_on ||
-      (status === "posted" && due_on > today) ||
+      (status === "posted" && (due_on > today || description.startsWith(cardForecast))) ||
       !Number.isSafeInteger(amount_cents) ||
       amount_cents <= 0 ||
       amount_cents > 99999999999

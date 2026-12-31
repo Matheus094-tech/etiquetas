@@ -10,7 +10,7 @@ import {
   type Entry,
 } from "../finance/flow";
 import { Overview, Months, Simulator, ImportPlan } from "../finance/Planning";
-import { invoice, loan } from "../finance/flow";
+import { invoice, loan, cardForecast, isCardForecast } from "../finance/flow";
 import { WeekInsights, CardOverview, PurchaseSimulator } from "../finance/Insights";
 import { summarize, cardGroups, cardName } from "../finance/insights";
 import { AccountsOverview } from "../finance/Accounts";
@@ -219,6 +219,7 @@ function Panel({
     if (status === "cancelled" && !window.confirm(e.kind === "transfer" ? "Cancelar o registro desta transferência? Isso não desfaz a transferência no banco." : "Cancelar este lançamento?"))
       return;
     void save(async () => {
+      if(status==="posted" && isCardForecast(e))throw new RangeError("Previsões devem ser conciliadas com a fatura, não pagas.");
       if(status==="posted" && (!paidDate || paidDate>today))throw new RangeError("Informe uma data de realização até hoje.");
       const result = await apiRequest<Entry[]>(
         "PATCH",
@@ -288,7 +289,7 @@ function Panel({
   const card = cardGroups(data ?? [],today).find(c=>c.name===selectedCard);
   const matches = (e: Entry) =>
     e.kind!=="transfer" &&
-    (tab !== "Cartões" || (e.description.startsWith(invoice) && (!selectedCard || card?.pending.some(r=>r.id===e.id) || cardName(e.description)===selectedCard))) &&
+    (tab !== "Cartões" || ((isCardForecast(e) && !selectedCard) || (e.description.startsWith(invoice) && (!selectedCard || card?.pending.some(r=>r.id===e.id) || cardName(e.description)===selectedCard)))) &&
     (!query.trim() || e.description.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")));
   function update(e: Entry, f: FormData) {
     void save(async()=>{
@@ -298,9 +299,9 @@ function Panel({
       let amount:number;
       try {amount=cents(String(f.get("amount")));} catch {throw new RangeError("Informe um valor positivo válido.");}
       const result=await apiRequest<Entry[]>("PATCH","finance_transactions?"+filter+"&id=eq."+e.id+"&status=eq."+e.status,{
-        description:(e.description.startsWith(invoice)&&!description.startsWith(invoice)?invoice:"")+description,
+        description:(isCardForecast(e)&&!description.startsWith(cardForecast)?cardForecast:e.description.startsWith(invoice)&&!description.startsWith(invoice)?invoice:"")+description,
         amount_cents:amount,due_on:date,occurred_on:date,
-        account_id:e.notes===cash ? (String(f.get("account")||"")||null) : null,
+        account_id:e.notes===cash && !isCardForecast(e) ? (String(f.get("account")||"")||null) : null,
       });
       if(result.length!==1)throw Error();
       edit(null);
@@ -310,14 +311,14 @@ function Panel({
     return editing===e.id && <form className="nf-edit" onSubmit={event=>{event.preventDefault();update(e,new FormData(event.currentTarget));}}>
       <label>Descrição do lançamento<input name="description" defaultValue={e.description} required maxLength={190}/></label>
       <label>Valor (R$)<input name="amount" defaultValue={(Number(e.amount_cents)/100).toFixed(2).replace(".",",")} inputMode="decimal" required/></label>
-      <label>Vencimento<input name="date" type="date" defaultValue={e.due_on} required/></label>
-      {e.notes===cash&&<label>Conta<select name="account" defaultValue={e.account_id??""}><option value="">Sem conta vinculada</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
+      <label>{isCardForecast(e)?"Mês de referência (dia técnico)":"Vencimento"}<input name="date" type="date" defaultValue={e.due_on} required/></label>
+      {e.notes===cash&&!isCardForecast(e)&&<label>Conta<select name="account" defaultValue={e.account_id??""}><option value="">Sem conta vinculada</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       <button disabled={busy}>Salvar alteração</button>
       <button type="button" onClick={()=>edit(null)} disabled={busy}>Voltar</button>
     </form>;
   }
-  const pending = p.rows.filter(matches).filter(e=>listMode==="income"?e.kind==="income":listMode==="expense"?e.kind==="expense":true);
-  const selectedPayment=data?.find(e=>e.id===paying&&e.status==="planned");
+  const pending = p.rows.filter(matches).filter(e=>listMode==="income"?e.kind==="income":listMode==="expense"?e.kind==="expense"&&!isCardForecast(e):listMode==="forecast"?isCardForecast(e):!isCardForecast(e));
+  const selectedPayment=data?.find(e=>e.id===paying&&e.status==="planned"&&!isCardForecast(e));
   const done = data
     ?.filter((e) => matches(e) && e.notes === book && e.status === "posted")
     .sort((a, b) => (b.paid_on??b.due_on).localeCompare(a.paid_on??a.due_on));
@@ -383,6 +384,7 @@ function Panel({
             </div>
           </div>
           <Overview p={p} today={today} end={end} benefits={book === food} />
+          {book===cash&&p.rows.some(isCardForecast)&&<p className="nf-coverage">Inclui reservas de cartão no mês estimado (dia 1 é referência conservadora, não vencimento). Ao confirmar a fatura, retire as reservas já incluídas.</p>}
           {(!coverage || end>coverage) && <p className="nf-coverage">Última previsão de receitas e outras despesas (sem empréstimos): {coverage?br(coverage):"nenhuma"}. O saldo projetado não inclui contas e receitas ainda não registradas.</p>}
           </>}
           {tab==="Por mês" && <><WeekInsights data={data} today={today} book={book}/>{book===cash && <PurchaseSimulator key={ledger+end} data={projectionData} today={today} end={end}/>}</>}
@@ -402,7 +404,7 @@ function Panel({
               {tab === "Cartões" ? (
                 <p>
                   Registre uma saída pelo total de cada fatura. Evite repetir as
-                  compras que já fazem parte dela. O total da fatura deve incluir as compras do cartão.
+                  compras que já fazem parte dela. O total da fatura deve incluir as compras do cartão. Na aba Previsões, veja as reservas adicionais; ao confirmar a fatura, cancele as reservas que já estiverem incluídas nela.
                 </p>
               ) : (
                 !data.length && <p className="nf-guide">Comece cadastrando uma conta na aba Hoje ou importe seu plano.</p>
@@ -414,19 +416,19 @@ function Panel({
               <section className="nf-pending">
                 <div className="nf-subheading"><div><h3>{selectedCard||"Lançamentos"}</h3><p>{listMode==="done"?"Histórico de realizados":"Até "+br(end)+" · inclui atrasos"}</p></div><span>{listMode==="done"?done?.length:pending.length} registros</span></div>
                 <label className="nf-search-label">Buscar lançamento<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Descrição ou cartão"/></label>
-                <div className="nf-list-tabs" aria-label="Filtrar lançamentos">{[["pending","Pendentes"],["expense","A pagar"],["income","A receber"],["done","Realizados"]].map(([value,label])=><button key={value} aria-pressed={listMode===value} onClick={()=>{setListMode(value);edit(null);}}>{label}</button>)}</div>
+                <div className="nf-list-tabs" aria-label="Filtrar lançamentos">{[["pending","Pendentes"],["expense","A pagar"],["income","A receber"],["forecast","Previsões cartão"],["done","Realizados"]].map(([value,label])=><button key={value} aria-pressed={listMode===value} onClick={()=>{setListMode(value);edit(null);}}>{label}</button>)}</div>
                 {listMode!=="done" && <>{!pending.length && <div className="nf-empty"><NexoIcon name="calendar" size={28}/><b>Nenhuma pendência neste período.</b><span>Adicione ou importe lançamentos para acompanhar os vencimentos.</span></div>}
                 {pending.map((e) => (
                   <article key={e.id} className="nf-entry">
                     <div className="nf-entry-main">
                       <span className={`nf-entry-icon ${e.kind === "expense" ? "nf-entry-out" : "nf-entry-in"}`}><NexoIcon name="arrow" size={18}/></span>
-                      <div className="nf-entry-title"><b>{e.description}</b><small>{br(e.due_on)} · {accounts.find(a=>a.id===e.account_id)?.name??"Sem conta"}{e.due_on<today?" · Atrasado":e.due_on===today?" · Hoje":""}</small></div>
+                      <div className="nf-entry-title"><b>{e.description}</b><small>{isCardForecast(e)?e.due_on.slice(0,7).split("-").reverse().join("/")+" · Estimativa de fatura, não pagar separadamente":br(e.due_on)+" · "+(accounts.find(a=>a.id===e.account_id)?.name??"Sem conta")+(e.due_on<today?" · Atrasado":e.due_on===today?" · Hoje":"")}</small></div>
                       <strong className={e.kind === "expense" ? "neg" : "pos"}>{e.kind === "expense" ? "−" : "+"}{reais(e.amount_cents)}</strong>
                     </div>
                     <div className="nf-entry-actions">
-                      <button disabled={busy} onClick={() => {show("");setPaying(e.id);}}>{e.kind === "expense" ? "Paguei" : "Recebi"}</button>
+                      {!isCardForecast(e)&&<button disabled={busy} onClick={() => {show("");setPaying(e.id);}}>{e.kind === "expense" ? "Paguei" : "Recebi"}</button>}
                       <button disabled={busy} onClick={() => edit(editing===e.id?null:e.id)}>Editar</button>
-                      <button disabled={busy} onClick={() => change(e, "cancelled")}>Cancelar</button>
+                      <button disabled={busy} onClick={() => change(e, "cancelled")}>{isCardForecast(e)?"Retirar previsão":"Cancelar"}</button>
                     </div>
                     {editor(e)}
                   </article>
