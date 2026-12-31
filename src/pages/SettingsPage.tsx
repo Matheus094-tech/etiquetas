@@ -68,7 +68,7 @@ export function SettingsPage() {
       </div>
       <div className="casa-panel">
         <h3>Segurança da conta</h3>
-        <p className="casa-hint">Altere sua senha quando precisar. Após salvar, você precisará entrar novamente.</p>
+        <p className="casa-hint">Use uma senha exclusiva da Casa, diferente das de outros serviços. Após salvar, entre novamente.</p>
         <form className="casa-form" style={{marginTop: "1rem"}} onSubmit={async event => {
           event.preventDefault();
           const f = new FormData(event.currentTarget);
@@ -80,8 +80,8 @@ export function SettingsPage() {
           finally {setChanging(false);}
         }}>
           <label>Senha atual<input required type="password" name="current" autoComplete="current-password"/></label>
-          <label>Nova senha<input required type="password" name="next" minLength={12} maxLength={128} autoComplete="new-password" placeholder="Pelo menos 12 caracteres"/></label>
-          <label>Confirmar nova senha<input required type="password" name="confirm" minLength={12} maxLength={128} autoComplete="new-password"/></label>
+          <label>Nova senha<input required type="password" name="next" minLength={10} maxLength={128} autoComplete="new-password" placeholder="Pelo menos 10 caracteres"/></label>
+          <label>Confirmar nova senha<input required type="password" name="confirm" minLength={10} maxLength={128} autoComplete="new-password"/></label>
           {passwordError && <p className="casa-alert casa-alert--error" role="alert">{passwordError}</p>}
           <button className="casa-primary" disabled={changing}>{changing ? "Alterando…" : "Alterar senha"}</button>
         </form>
