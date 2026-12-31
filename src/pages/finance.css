@@ -329,3 +329,23 @@
 .nf nav button[aria-pressed="true"]{background:var(--ms-accent);color:var(--ms-ink);}
 .nf .nf-primary,.nf .nf-entry-actions button:first-child{background:var(--ms-ink);}
 @media(max-width:620px){.nf nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border-radius:16px;}.nf nav button{min-height:44px;flex-direction:row;gap:5px;font-size:.73rem;}.nf nav button svg{width:16px;height:16px;}}
+
+
+/* Credit purchases stay separate from cash movements. */
+.nf-card-modes,.nf-card-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nf-card-modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.nf-card-modes button{padding:10px 5px;border:1px solid #d7c7b6;background:#faf6ef;color:#5b4030;border-radius:12px;font-weight:600}
+.nf-card-modes button[aria-pressed=true]{background:#6f503d;color:white;border-color:#6f503d}
+.nf-card-reconcile{border:1px solid #ded1c3;border-radius:12px;padding:12px;display:grid;gap:10px;margin:0}
+.nf-card-reconcile legend{font-size:.85rem;font-weight:650;padding:0 5px}
+.nf-card-reconcile label{display:flex;align-items:center;gap:8px;font-size:.86rem}
+.nf-card-reconcile input[type=radio]{width:auto;min-height:0;accent-color:#6f503d}
+.nf-card-preview,.nf-card-settings{border:1px solid #ded1c3;border-radius:14px;padding:14px;background:#faf6ef;color:#5b4030;margin:10px 0}
+.nf-card-preview>div,.nf-card-preview li,.nf-card-detail{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.nf-card-preview ul{padding:0;list-style:none;margin:12px 0 0}
+.nf-card-preview li,.nf-card-detail{padding:8px 0;border-top:1px solid #e4d9cc}
+.nf-card-detail div{flex:1;min-width:0;overflow-wrap:anywhere}
+.nf-card-detail small{display:block}
+.nf-card-settings summary{cursor:pointer;font-weight:650}
+.nf-card-settings form{margin-top:12px}
+@media(max-width:400px){.nf-card-dates{grid-template-columns:1fr}.nf-card-detail{flex-wrap:wrap}}

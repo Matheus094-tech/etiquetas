@@ -161,3 +161,48 @@ test("atalho de despesa abre lançamento compartilhado sem gravar automaticament
   expect(api.mock.calls.some(call=>call[0]==="POST")).toBe(false);
   cleanup();
 });
+
+
+test("compra em três parcelas não é débito em conta", async()=>{
+ const api=vi.mocked(apiRequest);
+ api.mockReset().mockImplementation(async(method,path)=>{
+  if(path.startsWith("finance_ledgers"))return [{id:"s",scope:"shared"}] as never;
+  if(path.startsWith("finance_accounts"))return [{id:"c",name:"Cartão teste",kind:"credit_card",closing_day:20,due_day:27}] as never;
+  if(method==="POST")return [] as never;
+  return [] as never;
+ });
+ render(<FinancePage/>);
+ await screen.findByText("Saldo líquido registrado");
+ fireEvent.click(screen.getByRole("button",{name:"Cartões"}));
+ fireEvent.click(screen.getByText("Nova compra"));
+ fireEvent.change(screen.getByLabelText("Descrição"),{target:{value:"Teste parcelado"}});
+ fireEvent.click(screen.getByText("Parcelado"));
+ fireEvent.change(screen.getByLabelText("Valor total da compra (R$)"),{target:{value:"100,01"}});
+ fireEvent.change(screen.getByLabelText("Quantidade de parcelas"),{target:{value:"3"}});
+ fireEvent.click(screen.getByText("Registrar compra no cartão"));
+ await waitFor(()=>{
+  const rows=api.mock.calls.find(c=>c[0]==="POST")?.[2] as {amount_cents:number;account_id:string|null;status:string}[];
+  expect(rows.map(r=>r.amount_cents)).toEqual([3334,3334,3333]);
+  expect(rows.every(r=>r.account_id===null&&r.status==="planned")).toBe(true);
+ });
+ cleanup();
+});
+
+test("fatura integral registra apenas a diferença das compras já previstas", async()=>{
+ const api=vi.mocked(apiRequest);
+ api.mockReset().mockImplementation(async(method,path)=>{
+  if(path.startsWith("finance_ledgers"))return [{id:"s",scope:"shared"}] as never;
+  if(path.startsWith("finance_accounts"))return [{id:"c",name:"Cartão teste",kind:"credit_card",closing_day:20,due_day:27}] as never;
+  if(method==="POST")return [] as never;
+  return [{id:"purchase",description:"Fatura · Cartão teste · Mercado · à vista",amount_cents:2000,due_on:"2027-02-07",kind:"expense",status:"planned",notes:"nexo.cash.v1"}] as never;
+ });
+ render(<FinancePage/>);
+ await screen.findByText("Saldo líquido registrado");
+ fireEvent.click(screen.getByRole("button",{name:"Cartões"}));
+ fireEvent.click(screen.getByText("Nova fatura"));
+ fireEvent.change(screen.getByLabelText("Vencimento"),{target:{value:"2027-02-07"}});
+ fireEvent.change(screen.getByLabelText("Valor total da fatura (R$)"),{target:{value:"100,00"}});
+ fireEvent.click(screen.getByText("Salvar fatura"));
+ await waitFor(()=>expect(api).toHaveBeenCalledWith("POST","finance_transactions",[expect.objectContaining({amount_cents:8000,account_id:null,status:"planned"})]));
+ cleanup();
+});
