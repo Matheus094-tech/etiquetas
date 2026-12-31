@@ -145,7 +145,7 @@ export async function loginHousehold(input: string, password: string) {
 export async function activateHouseholdAccount(input: string, code: string, password: string) {
   const username = normalizeHouseholdUsername(input);
   if (!["matheus", "stephany"].includes(username)) throw new Error("Morador inválido.");
-  if (password.length < 12 || password.length > 128) throw new Error("Use uma senha de 12 a 128 caracteres.");
+  if (password.length < 10 || password.length > 128) throw new Error("Use uma senha de 10 a 128 caracteres.");
   const cleanCode = code.trim();
   if (!cleanCode || cleanCode.length > 128) throw new Error("Código de ativação inválido.");
   if (password === cleanCode) throw new Error("A nova senha deve ser diferente da provisória.");
@@ -195,7 +195,7 @@ export async function logout() {
 /** Alteração na conta autenticada, sem armazenar a senha no aplicativo. */
 export async function changePassword(currentPassword: string, nextPassword: string): Promise<void> {
   if (!session) throw new Error("Entre na sua conta novamente.");
-  if (nextPassword.length < 12 || nextPassword.length > 128 || nextPassword === currentPassword) throw new Error("Escolha uma senha nova com pelo menos 12 caracteres.");
+  if (nextPassword.length < 10 || nextPassword.length > 128 || nextPassword === currentPassword) throw new Error("Escolha uma senha nova com pelo menos 10 caracteres.");
   const response = await fetch(AUTH_URL + "/change-password", {
     method: "POST", credentials: "include", cache: "no-store",
     headers: {"Content-Type": "application/json"},
