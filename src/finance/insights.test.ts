@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { cash, food, type Entry } from "./flow";
+import { cash, food, flow, cardForecast, type Entry } from "./flow";
 import { summarize, cardGroups, purchaseImpact } from "./insights";
 const row=(id:string, due_on:string, amount_cents:number, kind:Entry["kind"]="expense",description="Conta"):Entry=>({id,due_on,amount_cents,kind,description,status:"planned",notes:cash});
 const today="2027-01-01";
@@ -15,4 +15,11 @@ test("simulação não modifica agenda e considera saldo",()=>{
  const data=[{...row("a",today,1000,"income"),status:"posted" as const}];
  const p=purchaseImpact(data,today,"2027-01-31","2027-01-03",1200);
  expect(p.before.balance).toBe(1000);expect(p.after.balance).toBe(-200);expect(data).toHaveLength(1);
+});
+
+test("reserva de cartão afeta projeção mensal mas não vira boleto nem atraso",()=>{
+ const data=[row("previsao","2027-01-01",70000,"expense",cardForecast+"Combustível"),row("fatura","2027-01-07",100000,"expense","Fatura · Teste")];
+ expect(summarize(data,today).dueTotal).toBe(100000);
+ expect(flow(data,today,"2027-01-31").balance).toBe(-170000);
+ expect(cardGroups(data,today)[0].total).toBe(100000);
 });

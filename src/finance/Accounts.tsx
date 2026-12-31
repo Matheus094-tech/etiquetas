@@ -27,11 +27,11 @@ export function AccountsOverview({accounts,data,today,busy,onAdjust,onCreate,onA
     </section>
     <div className="nf-home-actions"><button onClick={()=>onNew("expense")} disabled={busy}><span className="nf-action-icon">−</span> Despesa</button><button onClick={()=>onNew("income")} disabled={busy}><span className="nf-action-icon">+</span> Receita</button><Transfers accounts={accounts} data={data} today={today} busy={busy} onRegister={onTransfer} onCancel={onCancelTransfer}/></div>
     <section className="nf-window">
-      <div className="nf-subheading"><div><h3>Próximos 14 dias</h3><p>Até {dateBR(window.through)} · inclui atrasos</p></div><button onClick={()=>onAgenda()}>Agenda completa</button></div>
+      <div className="nf-subheading"><div><h3>Próximos 14 dias</h3><p>Até {dateBR(window.through)} · sem reservas de cartão</p></div><button onClick={()=>onAgenda()}>Agenda completa</button></div>
       <div className="nf-window-totals">
         <div><small>A pagar</small><strong className="neg">{money(window.expenseTotal)}</strong></div>
         <div><small>A receber</small><strong className="pos">{money(window.incomeTotal)}</strong></div>
-        <div><small>Saldo projetado</small><strong className={window.projected<0?"neg":"pos"}>{money(window.projected)}</strong></div>
+        <div><small>Saldo após vencimentos</small><strong className={window.projected<0?"neg":"pos"}>{money(window.projected)}</strong></div>
       </div>
       {window.minimum<0&&<p className="nf-alert">Possível falta de caixa em {dateBR(window.minimumDay)}: {money(-window.minimum)}. Limite de crédito não é dinheiro próprio.</p>}
       <div className="nf-window-list">
