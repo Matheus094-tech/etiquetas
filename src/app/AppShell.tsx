@@ -1,7 +1,8 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import "../styles/shell.css";
 
-type IconName = "home" | "wallet" | "box" | "cabinet" | "tag" | "settings" | "arrow" | "lock" | "people" | "refresh" | "plus" | "calendar" | "card" | "chart" | "food" | "eye";
+type IconName = "home" | "wallet" | "box" | "cabinet" | "tag" | "settings" | "arrow" | "lock" | "people" | "refresh" | "plus" | "calendar" | "card" | "chart" | "food" | "eye" | "more";
 const paths: Record<IconName, React.ReactNode> = {
   home: <><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></>,
   wallet: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6M3 8l13-5"/></>,
@@ -18,13 +19,14 @@ const paths: Record<IconName, React.ReactNode> = {
   card: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/></>,
   chart: <><path d="M4 4v16h16M8 15v-4m5 4V7m5 8V4"/></>,
   food: <><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 3c-4 3-4 7-4 10h4m0-10v18"/></>,
+  more: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
   eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></>,
 };
 export function NexoIcon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 export function NexoBrand() {
-  return <div className="nexo-brand"><span className="nexo-brand__mark"><NexoIcon name="home" size={25}/></span><span>Casa <strong>MS</strong></span></div>;
+  return <div className="nexo-brand"><img className="nexo-brand__mark" src="/casa-ms.png" alt=""/><span>Casa <strong>MS</strong></span></div>;
 }
 const homeLinks: { to: string; label: string; short: string; icon: IconName; end: boolean }[] = [
   { to: "/", label: "Início", short: "Início", icon: "home", end: true },
@@ -36,20 +38,28 @@ const homeLinks: { to: string; label: string; short: string; icon: IconName; end
 ];
 export function AppShell({ homeMode = false }: { homeMode?: boolean }) {
   const links = homeMode ? homeLinks : [homeLinks[4]];
+  const location = useLocation();
+  const more = useRef<HTMLDetailsElement>(null);
+  const isMore = homeLinks.slice(3).some(link => location.pathname.startsWith(link.to));
+  useEffect(() => { if (more.current) more.current.open = false; }, [location.key]);
   return (
     <div className={`shell ${homeMode ? "shell--home" : "shell--legacy"}`}>
       <header className="shell__header">
         <div className="shell__header-inner">
           <NavLink className="shell__brand" to={homeMode ? "/" : "/etiquetas"} aria-label="Casa MS, início"><NexoBrand /></NavLink>
           <nav className="shell__nav" aria-label="Seções da Casa MS">
-            {links.map(({ to, label, short, icon, end }) => (
+            {links.map(({ to, label, short, icon, end }, index) => (
               <NavLink key={to} to={to} end={end} title={label} aria-label={label}
                 className={({ isActive }) =>
-                  `shell__nav-link${isActive ? " shell__nav-link--active" : ""}`
+                  `shell__nav-link${homeMode && index > 2 ? " shell__nav-desktop-more" : ""}${isActive ? " shell__nav-link--active" : ""}`
                 }><NexoIcon name={icon} /><span className="shell__nav-label">{label}</span><span className="shell__nav-short">{short}</span></NavLink>
             ))}
+            {homeMode && <details ref={more} className="shell__more" onKeyDown={e=>{if(e.key==="Escape"){e.currentTarget.open=false;e.currentTarget.querySelector("summary")?.focus();}}}>
+              <summary className={`shell__nav-link${isMore ? " shell__nav-link--active" : ""}`}><NexoIcon name="more"/><span>Mais</span></summary>
+              <div className="shell__more-panel">{homeLinks.slice(3).map(({to,label,icon})=><NavLink key={to} to={to} onClick={()=>{if(more.current)more.current.open=false;}}><NexoIcon name={icon}/>{label}<NexoIcon name="arrow" size={16}/></NavLink>)}</div>
+            </details>}
           </nav>
-          {homeMode && <div className="shell__footer-brand">MB Software</div>}
+          {homeMode && <NavLink to="/configuracoes" className="shell__profile" aria-label="Configurações da casa"><NexoIcon name="settings" size={23}/></NavLink>}
         </div>
       </header>
       <main className="shell__main"><Outlet /></main>

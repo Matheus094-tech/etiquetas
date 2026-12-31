@@ -51,8 +51,8 @@ export function LoginPage() {
     <main className="casa-auth">
       <div className="casa-auth__card">
         <NexoBrand />
-        <h1>Bem-vindo de volta</h1>
-        <p>Entre para acompanhar as finanças e organizar a casa.</p>
+        <h1>Bem-vindos à casa.</h1>
+        <p>A vida de vocês, organizada em um só lugar.</p>
         {location.state?.passwordChanged && <p className="casa-alert casa-alert--success" role="status">Senha alterada! Entre com sua nova senha.</p>}
         <form className="casa-form" onSubmit={submit}>
           <label htmlFor="casa-username">

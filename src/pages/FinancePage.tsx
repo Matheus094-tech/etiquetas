@@ -40,7 +40,7 @@ const now = () =>
     new Date(),
   );
 
-export function FinancePage() {
+export function FinancePage({ initialAction = "" }: {initialAction?:string} = {}) {
   const { house } = useHouse();
   const { session } = useAuth();
   return house && session ? (
@@ -48,13 +48,15 @@ export function FinancePage() {
       key={house.id + session.user.id}
       house={house.id}
       user={session.user.id}
+      initialAction={initialAction}
     />
   ) : null;
 }
 
-function Books({ house, user }: { house: string; user: string }) {
+function Books({ house, user, initialAction }: { house: string; user: string; initialAction: string }) {
   const [books, set] = useState<Ledger[]>();
   const [id, pick] = useState("");
+  const [action,setAction]=useState(initialAction);
   const [failed, fail] = useState(false);
   useEffect(() => {
     let live = true;
@@ -97,7 +99,7 @@ function Books({ house, user }: { house: string; user: string }) {
         <select
           aria-label="Visibilidade"
           value={id}
-          onChange={(e) => pick(e.target.value)}
+          onChange={(e) => {setAction("");pick(e.target.value);}}
         >
           {books.map((b) => (
             <option key={b.id} value={b.id}>
@@ -114,6 +116,7 @@ function Books({ house, user }: { house: string; user: string }) {
         ledger={id}
         shared={books.find((b) => b.id === id)?.scope === "shared"}
         user={user}
+        initialAction={books.find(b=>b.id===id)?.scope==="shared"?action:""}
       />
     </section>
   );
@@ -124,8 +127,10 @@ function Panel({
   ledger,
   shared,
   user,
+  initialAction,
 }: {
   user: string;
+  initialAction: string;
   house: string;
   ledger: string;
   shared: boolean;
@@ -135,9 +140,9 @@ function Panel({
   const [busy, lock] = useState(false);
   const saving = useRef(false);
   const [version, reload] = useState(0);
-  const [tab, open] = useState("Hoje");
+  const [tab, open] = useState(initialAction==="agenda"?"Agenda":"Hoje");
   const [accounts,setAccounts] = useState<Account[]>([]);
-  const [newEntry,setNewEntry] = useState<{kind:"expense"|"income";status:"planned"|"posted"}|null>(null);
+  const [newEntry,setNewEntry] = useState<{kind:"expense"|"income";status:"planned"|"posted"}|null>(initialAction==="despesa"||initialAction==="receita"?{kind:initialAction==="despesa"?"expense":"income",status:"posted"}:null);
   const [listMode,setListMode] = useState("pending");
   const [notice,setNotice] = useState("");
   const [book, choose] = useState(cash);
