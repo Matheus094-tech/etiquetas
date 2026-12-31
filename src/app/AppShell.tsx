@@ -24,7 +24,7 @@ export function NexoIcon({ name, size = 20 }: { name: IconName; size?: number })
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 export function NexoBrand() {
-  return <div className="nexo-brand"><span className="nexo-brand__mark"><NexoIcon name="home" size={25}/></span><span>Casa <strong>Nexo</strong></span></div>;
+  return <div className="nexo-brand"><span className="nexo-brand__mark"><NexoIcon name="home" size={25}/></span><span>Casa <strong>MS</strong></span></div>;
 }
 const homeLinks: { to: string; label: string; short: string; icon: IconName; end: boolean }[] = [
   { to: "/", label: "Início", short: "Início", icon: "home", end: true },
@@ -40,8 +40,8 @@ export function AppShell({ homeMode = false }: { homeMode?: boolean }) {
     <div className={`shell ${homeMode ? "shell--home" : "shell--legacy"}`}>
       <header className="shell__header">
         <div className="shell__header-inner">
-          <NavLink className="shell__brand" to={homeMode ? "/" : "/etiquetas"} aria-label="Casa Nexo, início"><NexoBrand /></NavLink>
-          <nav className="shell__nav" aria-label="Seções do Casa Nexo">
+          <NavLink className="shell__brand" to={homeMode ? "/" : "/etiquetas"} aria-label="Casa MS, início"><NexoBrand /></NavLink>
+          <nav className="shell__nav" aria-label="Seções da Casa MS">
             {links.map(({ to, label, short, icon, end }) => (
               <NavLink key={to} to={to} end={end} title={label} aria-label={label}
                 className={({ isActive }) =>
@@ -53,7 +53,7 @@ export function AppShell({ homeMode = false }: { homeMode?: boolean }) {
         </div>
       </header>
       <main className="shell__main"><Outlet /></main>
-      {!homeMode && <footer className="shell__footer"><p>Casa Nexo · Um produto MB Software</p></footer>}
+      {!homeMode && <footer className="shell__footer"><p>Casa MS · Um produto MB Software</p></footer>}
     </div>
   );
 }

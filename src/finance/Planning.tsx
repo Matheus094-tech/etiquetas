@@ -334,7 +334,7 @@ export function ImportPlan({
   const total = (book: string, kind: string) => list.filter(r => r.notes === book && r.kind === kind).reduce((n,r) => n + r.amount_cents, 0);
   return (
     <details>
-      <summary>Importar plano do Casa Nexo</summary>
+      <summary>Importar plano da Casa MS</summary>
       <p>
         Arquivo JSON privado. Confira o destino e os valores antes de confirmar.
         Itens com o mesmo identificador são ignorados.
