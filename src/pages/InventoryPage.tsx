@@ -153,7 +153,7 @@ function HouseInventory({ houseId }: { houseId: string }) {
         {search && <button type="button" aria-label="Limpar busca" className="stock-icon-button" onClick={() => setSearch("")}><Icon name="close"/></button>}
         <button type="button" className="stock-icon-button stock-refresh" aria-label="Atualizar estoque" disabled={loading || working} onClick={() => { void reload(true); }}><Icon name="refresh"/></button>
       </div>
-      <div className="stock-filters" aria-label="Filtrar por disponibilidade">{stockFilters.map((entry) => <button key={entry.id} className={`stock-filter stock-filter--${entry.id}`} aria-pressed={filter === entry.id} onClick={() => setFilter(entry.id)}><strong>{entry.count}</strong><span>{entry.label}</span></button>)}</div>
+      <div className="stock-filters" aria-label="Filtrar por disponibilidade">{stockFilters.map((entry) => <button key={entry.id} className={`stock-filter stock-filter--${entry.id}`} aria-label={`${entry.count} ${entry.label}`} aria-pressed={filter === entry.id} onClick={() => setFilter(entry.id)}><strong>{entry.count}</strong><span>{entry.label}</span></button>)}</div>
       <div className="stock-list-header"><span aria-live="polite">{filtered.length} {filtered.length === 1 ? "produto" : "produtos"}</span>
         <label className="stock-category"><span>Categoria</span><select aria-label="Categoria do estoque" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Todas</option>{categories.map((name) => <option key={name}>{name}</option>)}</select></label>
       </div>
