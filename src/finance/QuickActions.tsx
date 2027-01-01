@@ -45,17 +45,20 @@ export function EntryForm({initial,today,book,cardOnly,accounts,busy,shared,erro
   <button disabled={busy}>{busy?"Salvando…":status==="posted"?"Registrar "+(kind==="expense"?"despesa":"receita"):shared?"Adicionar à Casa":"Adicionar ao pessoal"}</button>
  </form>;
 }
-export function SettlementForm({entry,accounts,data,today,busy,error,onSave}:{entry:Entry;accounts:Account[];data:Entry[];today:string;busy:boolean;error:string;onSave:(account:string|null,date:string)=>void}){
+export function SettlementForm({entry,accounts,data,today,busy,error,onSave,partial=false}:{entry:Entry;accounts:Account[];data:Entry[];today:string;busy:boolean;error:string;partial?:boolean;onSave:(account:string|null,date:string,amount:number)=>void}){
  const [account,setAccount]=useState(accounts.some(a=>a.id===entry.account_id)?entry.account_id!:accounts.length===1?accounts[0].id:accounts.length?"":"unassigned");
  const a=accounts.find(a=>a.id===account);const expense=entry.kind==="expense";
- return <form className="nf-quick-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);onSave(entry.notes===cash&&account!=="unassigned"?account||null:null,String(f.get("date")));}}>
+ const [amount,setAmount]=useState((Number(entry.amount_cents)/100).toFixed(2).replace(".",","));let value=0;try{value=partial?cents(amount):Number(entry.amount_cents);}catch{/* incomplete */}
+ return <form className="nf-quick-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);onSave(entry.notes===cash&&account!=="unassigned"?account||null:null,String(f.get("date")),value);}}>
   <div className="nf-settle-summary"><small>{entry.description} · {dateBR(entry.due_on)}</small><strong className={expense?"neg":"pos"}>{format(entry.amount_cents)}</strong></div>
+  {partial&&<><label>Valor pago (R$)<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label><div className="nf-settle-preview"><span>Restante da fatura</span><b>{format(Math.max(0,Number(entry.amount_cents)-value))}</b></div></>}
   {entry.notes===cash&&<AccountSelect accounts={accounts} value={account} onChange={setAccount} required label="Conta utilizada"/>}
   <label>Data de realização<input name="date" type="date" max={today} defaultValue={today} required/></label>
-  {entry.notes===cash&&a&&<div className="nf-settle-preview"><span>Saldo da conta após o registro</span><b>{format(accountBalance(a,data)+Number(entry.amount_cents)*(expense?-1:1))}</b></div>}
+  {entry.notes===cash&&a&&<div className="nf-settle-preview"><span>Saldo da conta após o registro</span><b>{format(accountBalance(a,data)+value*(expense?-1:1))}</b></div>}
   {error&&<p role="alert">{error}</p>}
-  <p className="nf-form-note">Confirme somente se o valor integral já {expense?"foi pago":"foi recebido"}. A Casa MS não movimenta dinheiro.</p>
-  <button disabled={busy}>{busy?"Salvando…":"Confirmar baixa"}</button>
+  <p className="nf-form-note">Confirme somente se o valor informado já {expense?"foi pago":"foi recebido"}. A Casa MS não movimenta dinheiro.</p>
+  <button disabled={busy||value<=0||value>Number(entry.amount_cents)||(partial&&!a)}>{busy?"Salvando…":"Confirmar baixa"}</button>
  </form>;
 }
+
 

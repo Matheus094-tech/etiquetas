@@ -1,8 +1,10 @@
 import {cash, invoice, monthDate, type Entry} from "./flow";
 import {cardName} from "./insights";
 
+export const cardAdjustment = "nexo.card.adjustment.v1";
+export const isCardReceipt = (e:Entry) => e.notes===cardAdjustment || (e.description.startsWith(invoice)&&e.description.endsWith(" · Pagamento registrado")&&e.status==="posted");
 export const includedCard = "nexo.card.included.v1";
-export type CreditCard = {id:string;kind:"credit_card";name:string;closing_day:number|null;due_day:number|null};
+export type CreditCard = {id:string;kind:"credit_card";name:string;closing_day:number|null;due_day:number|null;credit_limit_cents?:number|null};
 export type PurchaseMode = "once"|"installments"|"recurring";
 export function validDate(date:string) {
   return /^20\d{2}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10)===date;
@@ -46,4 +48,11 @@ export function isPurchaseComponent(e:Entry){return e.description.startsWith(inv
 export function invoiceRows(entry:Entry,data:Entry[]){
   if(!entry.description.startsWith(invoice)||entry.notes!==cash||entry.kind!=="expense")return [entry];
   return data.filter(e=>e.notes===cash&&e.kind==="expense"&&e.status==="planned"&&e.description.startsWith(invoice)&&cardName(e.description)===cardName(entry.description)&&e.due_on===entry.due_on);
+}
+
+
+export function cardLimit(card:CreditCard|undefined, committed:number){
+  if(card?.credit_limit_cents==null)return null;
+  const limit=Number(card.credit_limit_cents);
+  return {limit,committed,available:limit-committed};
 }
