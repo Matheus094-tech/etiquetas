@@ -19,6 +19,8 @@ import { accountBalance, withOpeningBalances, transferEntry, type Account } from
 import "./finance.css";
 import { NexoIcon } from "../app/AppShell";
 import { QuickDialog, EntryForm, SettlementForm } from "../finance/QuickActions";
+import { CardPurchaseForm, CardSettings, IncludedPurchases, InvoiceForm } from "../finance/CardPurchases";
+import { includedCard, invoiceRows, type CreditCard } from "../finance/cards";
 
 const views = [
   {title:"Hoje",icon:"home"},
@@ -142,6 +144,8 @@ function Panel({
   const [version, reload] = useState(0);
   const [tab, open] = useState(initialAction==="agenda"?"Agenda":"Hoje");
   const [accounts,setAccounts] = useState<Account[]>([]);
+  const [cards,setCards] = useState<CreditCard[]>([]);
+  const [purchase,setPurchase] = useState(false);
   const [newEntry,setNewEntry] = useState<{kind:"expense"|"income";status:"planned"|"posted"}|null>(initialAction==="despesa"||initialAction==="receita"?{kind:initialAction==="despesa"?"expense":"income",status:"posted"}:null);
   const [listMode,setListMode] = useState("pending");
   const [notice,setNotice] = useState("");
@@ -160,27 +164,28 @@ function Panel({
     "&notes=in.(" +
     cash +
     "," +
-    food +
+    food + "," + includedCard +
     ")";
   const accountFilter="house_id=eq."+house+"&ledger_id=eq."+ledger;
   useEffect(() => {
     let live = true;
     async function read() {
-      const list = await apiRequest<Account[]>("GET","finance_accounts?"+accountFilter+"&archived=eq.false&kind=in.(bank,cash,investment)&select=*&order=name");
+      const list = await apiRequest<(Account|CreditCard)[]>("GET","finance_accounts?"+accountFilter+"&archived=eq.false&kind=in.(bank,cash,investment,credit_card)&select=*&order=name");
       const items: Entry[] = [];
       for (;;) {
         const batch = await apiRequest<Entry[]>(
           "GET",
           "finance_transactions?" +
             filter +
-            "&select=id,description,amount_cents,due_on,kind,status,notes,account_id,destination_account_id,paid_on&order=id&limit=100&offset=" +
+            "&select=id,description,amount_cents,due_on,kind,status,notes,account_id,destination_account_id,paid_on,occurred_on&order=id&limit=100&offset=" +
             items.length,
         );
         items.push(...batch);
         if (batch.length < 100) break;
       }
       if (live) {
-        setAccounts(list);
+        setAccounts(list.filter((a):a is Account=>a.kind!=="credit_card"));
+        setCards(list.filter((a):a is CreditCard=>a.kind==="credit_card"));
         set(items);
         show("");
       }
@@ -226,17 +231,18 @@ function Panel({
     void save(async () => {
       if(status==="posted" && isCardForecast(e))throw new RangeError("Previsões devem ser conciliadas com a fatura, não pagas.");
       if(status==="posted" && (!paidDate || paidDate>today))throw new RangeError("Informe uma data de realização até hoje.");
+      const targets = status==="posted" ? invoiceRows(e,data??[]) : [e];
+      if(!targets.length|| (status==="posted"&&e.notes===includedCard))throw new RangeError("Confira a fatura antes de registrar o pagamento.");
       const result = await apiRequest<Entry[]>(
         "PATCH",
         "finance_transactions?" +
           filter +
-          "&id=eq." +
-          e.id +
+          (targets.length===1?"&id=eq."+e.id:"&id=in.("+targets.map(r=>r.id).join(",")+")") +
           "&status=eq." +
           e.status,
         { status, paid_on: status === "posted" ? paidDate : null, ...(account!==undefined?{account_id:account}:{}) },
       );
-      if (result.length !== 1) throw Error();
+      if (result.length !== targets.length) throw Error();
       setPaying(null);
       setNotice(status==="posted" ? "Movimentação registrada. Saldo atualizado." : status==="planned" ? "Lançamento reaberto." : "Lançamento cancelado.");
     });
@@ -258,9 +264,10 @@ function Panel({
   }
   function quickAdd(rows:Entry[]) {
     void save(async()=>{
-      await apiRequest("POST","finance_transactions",rows.map(row=>({...row,house_id:house,ledger_id:ledger,occurred_on:row.due_on,paid_on:row.status==="posted"?row.due_on:null})));
+      await apiRequest("POST","finance_transactions",rows.map(row=>({...row,house_id:house,ledger_id:ledger,occurred_on:row.occurred_on??row.due_on,paid_on:row.status==="posted"?row.due_on:null})));
       setNewEntry(null);
-      setNotice(rows[0].status==="posted"?"Movimentação registrada. Saldo atualizado.":"Lançamento agendado.");
+      setPurchase(false);
+      setNotice(rows[0].description.startsWith(invoice)&&rows[0].occurred_on?"Compra registrada no cartão. Saldo bancário inalterado.":rows[0].status==="posted"?"Movimentação registrada. Saldo atualizado.":"Lançamento agendado.");
     });
   }
   function registerTransfer(from:string,to:string,amount:number,date:string,description:string) {
@@ -278,6 +285,13 @@ function Panel({
       id:crypto.randomUUID(),house_id:house,ledger_id:ledger,name,kind,
       initial_balance_cents:balance,overdraft_limit_cents:limit,balance_checked_on:today,
     }));
+  }
+  function createCard(name:string,closing:number,due:number,existing?:CreditCard) {
+    void save(async()=>{
+      const payload={name,closing_day:closing,due_day:due};
+      const result=await apiRequest<CreditCard[]>(existing?"PATCH":"POST",existing?"finance_accounts?"+accountFilter+"&id=eq."+existing.id:"finance_accounts",existing?payload:{...payload,id:crypto.randomUUID(),house_id:house,ledger_id:ledger,kind:"credit_card",initial_balance_cents:0});
+      if(result.length!==1)throw Error();setNotice("Cartão configurado.");
+    });
   }
   function adjustAccount(a:Account,target:number,limit:number|null) {
     void save(async()=>{
@@ -305,7 +319,7 @@ function Panel({
       try {amount=cents(String(f.get("amount")));} catch {throw new RangeError("Informe um valor positivo válido.");}
       const result=await apiRequest<Entry[]>("PATCH","finance_transactions?"+filter+"&id=eq."+e.id+"&status=eq."+e.status,{
         description:(isCardForecast(e)&&!description.startsWith(cardForecast)?cardForecast:e.description.startsWith(invoice)&&!description.startsWith(invoice)?invoice:"")+description,
-        amount_cents:amount,due_on:date,occurred_on:date,
+        amount_cents:amount,due_on:date,occurred_on:e.occurred_on??date,
         account_id:e.notes===cash && !isCardForecast(e) ? (String(f.get("account")||"")||null) : null,
       });
       if(result.length!==1)throw Error();
@@ -324,6 +338,8 @@ function Panel({
   }
   const pending = p.rows.filter(matches).filter(e=>listMode==="income"?e.kind==="income":listMode==="expense"?e.kind==="expense"&&!isCardForecast(e):listMode==="forecast"?isCardForecast(e):!isCardForecast(e));
   const selectedPayment=data?.find(e=>e.id===paying&&e.status==="planned"&&!isCardForecast(e));
+  const paymentRows=selectedPayment?invoiceRows(selectedPayment,data??[]):[];
+  const paymentEntry=selectedPayment&&paymentRows.length>1?{...selectedPayment,description:"Fatura completa · "+cardName(selectedPayment.description),amount_cents:paymentRows.reduce((n,r)=>n+Number(r.amount_cents),0)}:selectedPayment;
   const done = data
     ?.filter((e) => matches(e) && e.notes === book && e.status === "posted")
     .sort((a, b) => (b.paid_on??b.due_on).localeCompare(a.paid_on??a.due_on));
@@ -345,14 +361,14 @@ function Panel({
             onClick={() => {
               open(t);
               choose(t === "VA e VR" ? food : cash);
-              pickCard(""); edit(null); setPaying(null); setNewEntry(null); search("");setListMode("pending");
+              pickCard(""); edit(null); setPaying(null); setNewEntry(null); setPurchase(false); search("");setListMode("pending");
             }}
           >
             <NexoIcon name={icon} size={18}/>{t}
           </button>
         ))}
       </nav>
-      {error && !newEntry && !selectedPayment && <p role="alert">{error}</p>}
+      {error && !newEntry && !purchase && !selectedPayment && <p role="alert">{error}</p>}
       {notice && <div className="nf-notice" role="status">{notice}<button aria-label="Dispensar mensagem" onClick={()=>setNotice("")}>×</button></div>}
       {!data && !error && <p>Carregando lançamentos…</p>}
       {import.meta.env.VITE_NEXO_BANK_ENABLED==="true" && !shared && tab==="Hoje" && <BankConnection ledger={ledger} user={user}/>}
@@ -393,7 +409,7 @@ function Panel({
           {(!coverage || end>coverage) && <p className="nf-coverage">Última previsão de receitas e outras despesas (sem empréstimos): {coverage?br(coverage):"nenhuma"}. O saldo projetado não inclui contas e receitas ainda não registradas.</p>}
           </>}
           {tab==="Por mês" && <><WeekInsights data={data} today={today} book={book}/>{book===cash && <PurchaseSimulator key={ledger+end} data={projectionData} today={today} end={end}/>}</>}
-          {tab==="Cartões" && <CardOverview data={data} today={today} selected={selectedCard} onPick={pickCard}/>}
+          {tab==="Cartões" && <><CardOverview registered={cards} data={data} today={today} selected={selectedCard} onPick={pickCard}/><CardSettings cards={cards} data={data} busy={busy} onSave={createCard}/><IncludedPurchases data={data} selected={selectedCard} busy={busy} onCancel={e=>change(e,"cancelled")}/></>}
           {tab === "Por mês" ? (
             <Months p={p} today={today} end={end} />
           ) : tab === "Empréstimos" ? (
@@ -408,14 +424,14 @@ function Panel({
             <>
               {tab === "Cartões" ? (
                 <p>
-                  Registre uma saída pelo total de cada fatura. Evite repetir as
-                  compras que já fazem parte dela. O total da fatura deve incluir as compras do cartão. Na aba Previsões, veja as reservas adicionais; ao confirmar a fatura, cancele as reservas que já estiverem incluídas nela.
+                  Registre compras à vista, parceladas ou recorrentes. Se uma compra já estiver incluída no total cadastrado, use a opção de detalhamento. Na aba Previsões, retire as reservas já conciliadas.
                 </p>
               ) : (
                 !data.length && <p className="nf-guide">Comece cadastrando uma conta na aba Hoje ou importe seu plano.</p>
               )}
               <div className="nf-agenda-toolbar">
-                <button className="nf-primary" onClick={()=>{show("");setNewEntry({kind:"expense",status:"planned"});}} disabled={busy}><NexoIcon name="plus"/> Novo lançamento</button>
+                {tab==="Cartões"&&<button className="nf-primary" onClick={()=>{show("");setPurchase(true);}} disabled={busy}><NexoIcon name="plus"/> Nova compra</button>}
+                <button className={tab==="Cartões"?"nf-secondary":"nf-primary"} onClick={()=>{show("");setNewEntry({kind:"expense",status:"planned"});}} disabled={busy}><NexoIcon name="plus"/> {tab==="Cartões"?"Nova fatura":"Novo lançamento"}</button>
                 <label>Exibir até<input aria-label="Exibir até" type="date" min={today} max={monthDate(today,120)} value={end} onChange={e=>{if(e.target.value>=today&&e.target.value<=monthDate(today,120))until(e.target.value);}}/></label>
               </div>
               <section className="nf-pending">
@@ -431,7 +447,7 @@ function Panel({
                       <strong className={e.kind === "expense" ? "neg" : "pos"}>{e.kind === "expense" ? "−" : "+"}{reais(e.amount_cents)}</strong>
                     </div>
                     <div className="nf-entry-actions">
-                      {!isCardForecast(e)&&<button disabled={busy} onClick={() => {show("");setPaying(e.id);}}>{e.kind === "expense" ? "Paguei" : "Recebi"}</button>}
+                      {!isCardForecast(e)&&<button disabled={busy} onClick={() => {show("");setPaying(e.id);}}>{e.kind === "expense" ? (e.description.startsWith(invoice)?"Pagar fatura":"Paguei") : "Recebi"}</button>}
                       <button disabled={busy} onClick={() => edit(editing===e.id?null:e.id)}>Editar</button>
                       <button disabled={busy} onClick={() => change(e, "cancelled")}>{isCardForecast(e)?"Retirar previsão":"Cancelar"}</button>
                     </div>
@@ -460,8 +476,11 @@ function Panel({
           )}
         </>
       )}
-      {data && newEntry && <QuickDialog title="Novo lançamento" busy={busy} onClose={()=>{setNewEntry(null);show("");}}><EntryForm initial={newEntry} today={today} book={book} cardOnly={tab==="Cartões"} accounts={accounts} busy={busy} shared={shared} error={error} onSave={quickAdd}/></QuickDialog>}
-      {data && selectedPayment && <QuickDialog title={selectedPayment.kind==="expense"?"Registrar pagamento":"Registrar recebimento"} busy={busy} onClose={()=>{setPaying(null);show("");}}><SettlementForm entry={selectedPayment} accounts={accounts} data={data} today={today} busy={busy} error={error} onSave={(account,date)=>change(selectedPayment,"posted",account,date)}/></QuickDialog>}
+      {data && newEntry && tab==="Cartões" && <QuickDialog title="Registrar fatura" busy={busy} onClose={()=>{setNewEntry(null);show("");}}><InvoiceForm data={data} cards={cards} today={today} selected={selectedCard} busy={busy} error={error} onSave={quickAdd}/></QuickDialog>}
+      {data && newEntry && tab!=="Cartões" && <QuickDialog title="Novo lançamento" busy={busy} onClose={()=>{setNewEntry(null);show("");}}><EntryForm onCardPurchase={()=>{setNewEntry(null);setPurchase(true);show("");}} initial={newEntry} today={today} book={book} cardOnly={false} accounts={accounts} busy={busy} shared={shared} error={error} onSave={quickAdd}/></QuickDialog>}
+      {data && purchase && <QuickDialog title="Compra no cartão" busy={busy} onClose={()=>{setPurchase(false);show("");}}><CardPurchaseForm data={data} cards={cards} today={today} selected={selectedCard} busy={busy} error={error} onSave={quickAdd}/></QuickDialog>}
+      {data && selectedPayment && paymentEntry && <QuickDialog title={selectedPayment.kind==="expense"?"Registrar pagamento":"Registrar recebimento"} busy={busy} onClose={()=>{setPaying(null);show("");}}><SettlementForm entry={paymentEntry} accounts={accounts} data={data} today={today} busy={busy} error={error} onSave={(account,date)=>change(selectedPayment,"posted",account,date)}/></QuickDialog>}
     </>
   );
 }
+

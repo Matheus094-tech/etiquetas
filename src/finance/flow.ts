@@ -3,6 +3,7 @@ export type Entry = {
   account_id?: string | null;
   destination_account_id?: string | null;
   paid_on?: string | null;
+  occurred_on?: string;
   due_on: string;
   description: string;
   amount_cents: number;
@@ -116,3 +117,4 @@ export function byMonth(
   }
   return months;
 }
+

@@ -20,7 +20,7 @@ export function QuickDialog({title,busy,onClose,children}:{title:string;busy:boo
 function AccountSelect({accounts,value,onChange,required,label}:{accounts:Account[];value:string;onChange:(v:string)=>void;required:boolean;label:string}){
  return <label>{label}<select value={value} onChange={e=>onChange(e.target.value)} required={required}><option value="">{required?"Selecione a conta":"Sem conta vinculada"}</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}<option value="unassigned">Outra conta / sem vínculo</option></select></label>;
 }
-export function EntryForm({initial,today,book,cardOnly,accounts,busy,shared,error,onSave}:{initial:{kind:"expense"|"income";status:"planned"|"posted"};today:string;book:string;cardOnly:boolean;accounts:Account[];busy:boolean;shared:boolean;error:string;onSave:(rows:Entry[])=>void}){
+export function EntryForm({initial,today,book,cardOnly,accounts,busy,shared,error,onSave,onCardPurchase}:{initial:{kind:"expense"|"income";status:"planned"|"posted"};today:string;book:string;cardOnly:boolean;accounts:Account[];busy:boolean;shared:boolean;error:string;onSave:(rows:Entry[])=>void;onCardPurchase?:()=>void}){
  const [kind,setKind]=useState(initial.kind),[status,setStatus]=useState(initial.status),[account,setAccount]=useState(accounts.length===1?accounts[0].id:accounts.length?"":"unassigned"),[repeat,setRepeat]=useState(false),[local,setLocal]=useState("");
  return <form className="nf-quick-form" onSubmit={e=>{
   e.preventDefault();setLocal("");const f=new FormData(e.currentTarget);
@@ -33,6 +33,7 @@ export function EntryForm({initial,today,book,cardOnly,accounts,busy,shared,erro
   }catch(err){setLocal(err instanceof Error?err.message:"Confira os valores.");}
  }}>
   {!cardOnly&&<div className="nf-choice">{(["expense","income"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>setKind(k)}>{k==="expense"?"Despesa":"Receita"}</button>)}</div>}
+  {!cardOnly&&kind==="expense"&&book===cash&&onCardPurchase&&<button className="nf-secondary" type="button" onClick={onCardPurchase}>Compra no cartão de crédito</button>}
   <label className="nf-big-amount">Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" autoFocus/></label>
   <label>Descrição<input name="title" maxLength={170} required placeholder={kind==="expense"?"Ex.: Energia":"Ex.: Salário"}/></label>
   <div className="nf-choice">{(["posted","planned"] as const).map(v=><button type="button" key={v} aria-pressed={status===v} onClick={()=>setStatus(v)}>{v==="posted"?"Já aconteceu":"Agendar"}</button>)}</div>
@@ -57,3 +58,4 @@ export function SettlementForm({entry,accounts,data,today,busy,error,onSave}:{en
   <button disabled={busy}>{busy?"Salvando…":"Confirmar baixa"}</button>
  </form>;
 }
+

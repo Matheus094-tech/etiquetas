@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {format as money,dateBR,cents,cash,type Entry} from "./flow";
 import {summarize,cardGroups,purchaseImpact} from "./insights";
+import type {CreditCard} from "./cards";
 import {NexoIcon} from "../app/AppShell";
 
 export function WeekInsights({data,today,book}:{data:Entry[];today:string;book:string}) {
@@ -12,8 +13,9 @@ export function WeekInsights({data,today,book}:{data:Entry[];today:string;book:s
   </section>;
 }
 
-export function CardOverview({data,today,onPick,selected}:{data:Entry[];today:string;onPick:(name:string)=>void;selected:string}) {
-  const cards=cardGroups(data,today);
+export function CardOverview({data,today,onPick,selected,registered=[]}:{data:Entry[];today:string;onPick:(name:string)=>void;selected:string;registered?:CreditCard[]}) {
+  const cards: (Omit<ReturnType<typeof cardGroups>[number],"next"> & {next?:string})[]=cardGroups(data,today);
+  for(const card of registered)if(!cards.some(c=>c.name===card.name))cards.push({name:card.name,pending:[],next:undefined,nextAmount:0,overdue:false,total:0});
   const total=cards.reduce((n,c)=>n+c.total,0);
   return <section className="nf-card-overview">
     <div className="nf-subheading"><div><h3>Seus cartões</h3><p>Faturas previstas cadastradas em todos os prazos</p></div></div>
@@ -57,3 +59,4 @@ export function PurchaseSimulator({data,today,end}:{data:Entry[];today:string;en
     </div>}
   </details>;
 }
+
