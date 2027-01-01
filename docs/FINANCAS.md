@@ -35,3 +35,8 @@ Na aba Hoje, escolha **Transferir entre contas**, selecione origem e destino do 
 A tela Hoje mostra saldo líquido registrado (contas + reservas + movimentos não vinculados), separado de crédito disponível. A janela de 14 dias inclui entradas e saídas previstas, inclusive vencidas, sem contar VA/VR ou limite como dinheiro. Baixas pedem conta e data; transferências são apenas registros.
 
 O piloto bancário fica desativado por padrão. Para retomá-lo após validação e consentimento, além das credenciais privadas documentadas, são necessários os sinalizadores explícitos `VITE_NEXO_BANK_ENABLED=true` (build) e `NEXO_BANK_ENABLED=true` (servidor). Nunca inserir segredos em variáveis VITE.
+
+### Controles de cartão
+Aplicar `docs/finance-card-controls.sql` no Neon antes de ativar os controles avançados. O cliente detecta a coluna de limite; sem a atualização, mantém o fluxo anterior. A operação `finance_card_adjust` registra uma baixa ou um estorno e reduz os itens em aberto da mesma fatura em uma única transação. Estornos não entram no saldo bancário. A baixa exige uma conta do mesmo livro. O valor esperado impede baixar uma fatura alterada por outro usuário sem atualizar.
+
+O limite disponível é uma **estimativa** baseada no limite manual menos todas as faturas pendentes cadastradas (inclusive recorrências futuras), não um limite consultado no banco. O simulador não grava compras. Alterações de parcelas são individuais. Estornos superiores ao saldo da fatura não são suportados nesta versão. Pagamentos e estornos consolidados têm histórico próprio e não podem ser reabertos pelo editor genérico. Para corrigir uma baixa consolidada, será necessário um fluxo de reversão específico.

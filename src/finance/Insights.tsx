@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {format as money,dateBR,cents,cash,type Entry} from "./flow";
 import {summarize,cardGroups,purchaseImpact} from "./insights";
-import type {CreditCard} from "./cards";
+import {cardLimit,type CreditCard} from "./cards";
 import {NexoIcon} from "../app/AppShell";
 
 export function WeekInsights({data,today,book}:{data:Entry[];today:string;book:string}) {
@@ -21,15 +21,15 @@ export function CardOverview({data,today,onPick,selected,registered=[]}:{data:En
     <div className="nf-subheading"><div><h3>Seus cartões</h3><p>Faturas previstas cadastradas em todos os prazos</p></div></div>
     <div className="nf-card-total"><small>Comprometimento futuro registrado</small><strong>{money(total)}</strong></div>
     {!cards.length?<p className="nf-empty">Cadastre uma fatura para acompanhar o cartão.</p>:
-      <div className="nf-cards-grid">{cards.map(c=>
+      <div className="nf-cards-grid">{cards.map(c=>{const limit=cardLimit(registered.find(r=>r.name===c.name),c.total);return (
         <button type="button" className="nf-credit-card" key={c.name} aria-pressed={selected===c.name} onClick={()=>onPick(selected===c.name?"":c.name)}>
           <span><NexoIcon name="card"/><b>{c.name}</b></span>
           <small>{c.overdue?"Fatura vencida":c.next?"Próxima fatura · "+dateBR(c.next):"Sem faturas pendentes"}</small>
           <strong className={c.overdue?"neg":""}>{money(c.nextAmount)}</strong>
           <span className="nf-card-foot">{c.pending.length} lançamento(s) pendente(s) <b>{money(c.total)}</b></span>
-        </button>
-      )}</div>}
-    <p className="nf-hint">Os valores são projeções de faturas registradas, não saldo atual do limite bancário. Toque em um cartão para filtrar a agenda.</p>
+        {limit&&<span className="nf-card-limit"><small>Limite cadastrado {money(limit.limit)}</small><small>Disponível estimado <b className={limit.available<0?"neg":""}>{money(limit.available)}</b></small><progress aria-label="Comprometimento estimado do limite" value={Math.min(limit.committed,limit.limit||1)} max={limit.limit||1}/></span>}</button>);
+      })}</div>}
+    <p className="nf-hint">O disponível estimado subtrai todas as faturas pendentes cadastradas, inclusive previsões recorrentes. Não é o limite confirmado pelo banco. Toque em um cartão para filtrar a agenda.</p>
   </section>;
 }
 
@@ -59,4 +59,5 @@ export function PurchaseSimulator({data,today,end}:{data:Entry[];today:string;en
     </div>}
   </details>;
 }
+
 
