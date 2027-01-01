@@ -129,11 +129,21 @@ export async function checkFirstAccessCode(input: string, code: string): Promise
 }
 
 export type PasswordAccessState = "ready" | "change_required" | "reauth_required";
-export async function getPasswordAccessState(): Promise<PasswordAccessState> {
-  const status = await apiRequest<unknown>("POST", "rpc/password_access_state", {});
+function validatePasswordAccessState(status:unknown):PasswordAccessState {
   if (status !== "ready" && status !== "change_required" && status !== "reauth_required")
     throw new Error("Não foi possível verificar a segurança da conta.");
   return status;
+}
+export async function getPasswordAccessState(): Promise<PasswordAccessState> {
+  const status=validatePasswordAccessState(await apiRequest<unknown>("POST","rpc/password_access_state",{}));
+  if(status!=="reauth_required"||!session)return status;
+  // A renewed JWT is checked by the same server-side gate, never trusted locally.
+  const previous=session;
+  const fresh=await fromAuthSession({user:previous.user});
+  if(!fresh||fresh.access_token===previous.access_token||session!==previous)return status;
+  const checked=validatePasswordAccessState(await requestWithBearer<unknown>(fresh.access_token,"POST","rpc/password_access_state",{}));
+  if(checked!=="reauth_required"&&session===previous)setSession(fresh);
+  return session===previous||session===fresh?checked:"reauth_required";
 }
 
 export async function loginHousehold(input: string, password: string) {
@@ -231,7 +241,9 @@ export async function getBankSnapshot(ledger:string, signal?:AbortSignal):Promis
 export async function apiRequest<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown
 ): Promise<T> {
-  const bearer = await token();
+  return requestWithBearer<T>(await token(),method,path,body);
+}
+async function requestWithBearer<T>(bearer:string,method:"GET"|"POST"|"PATCH"|"DELETE",path:string,body?:unknown):Promise<T> {
   const res = await fetch(`${DATA_URL}/rest/v1/${path}`, {
     method,
     headers: {
