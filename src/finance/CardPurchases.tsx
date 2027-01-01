@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {type CreditCard, type PurchaseMode, cardNames, firstInvoice, includedCard, purchaseRows, validDate, cardAdjustment, invoiceRows} from "./cards";
+import {type CreditCard, type PurchaseMode, cardNames, firstInvoice, includedCard, purchaseRows, validDate, cardAdjustment, invoiceRows, reconciliation, cardReconciliation} from "./cards";
 import {cash,cents,dateBR,format,invoice,flow,type Entry} from "./flow";
 import {cardName} from "./insights";
 
@@ -69,33 +69,43 @@ export function IncludedPurchases({data,selected,busy,onCancel}:{data:Entry[];se
  return <details className="nf-card-settings"><summary>Compras já incluídas em faturas ({rows.length})</summary><p className="nf-form-note">Apenas detalhamento. Não somam novamente ao saldo projetado.</p>{rows.map(r=><div key={r.id} className="nf-card-detail"><div><b>{r.description.replace(invoice,"")}</b><small>{dateBR(r.due_on)}</small></div><strong>{format(r.amount_cents)}</strong><button type="button" disabled={busy} onClick={()=>onCancel(r)}>Retirar</button></div>)}</details>;
 }
 
-// The amount entered here is the complete invoice, not another purchase.
-export function InvoiceForm({data,cards,today,selected,busy,error,onSave}:{data:Entry[];cards:CreditCard[];today:string;selected:string;busy:boolean;error:string;onSave:(rows:Entry[])=>void}){
+// The bank amount is the outstanding balance, not another purchase or payment.
+export function InvoiceForm({data,cards,today,selected,busy,error,onSave,advanced=false,onReconcile}:{data:Entry[];cards:CreditCard[];today:string;selected:string;busy:boolean;error:string;onSave:(rows:Entry[])=>void;advanced?:boolean;onReconcile?:(card:string,due:string,target:number,expected:number,forecasts:Entry[])=>void}){
  const names=cardNames(data,cards);
  const [card,setCard]=useState(selected||names[0]||"");
- const [due,setDue]=useState(today);
+ const [due,setDue]=useState(()=>nextDue(selected||names[0]||""));
  const [value,setValue]=useState("");
- const [local,setLocal]=useState("");
- const existing=data.filter(e=>e.notes===cash&&e.status!=="cancelled"&&e.kind==="expense"&&e.description.startsWith(invoice)&&cardName(e.description)===card&&e.due_on===due);
- const total=existing.reduce((n,r)=>n+Number(r.amount_cents),0);
- let difference=0;try{difference=cents(value)-total;}catch{/* incomplete input */}
+ const [checked,setChecked]=useState<string[]>([]);
+ const [confirmed,setConfirmed]=useState(false);
+ function nextDue(name:string){return data.filter(e=>e.notes===cash&&e.kind==="expense"&&e.status==="planned"&&e.description.startsWith(invoice)&&cardName(e.description)===name).map(e=>e.due_on).sort()[0]??today;}
+ const {pending,paid,forecasts}=reconciliation(data,card,due);
+ let target:number|null=null;try{target=/^0+(?:[,.]0{1,2})?$/.test(value.trim())?0:cents(value);}catch{/* incomplete */}
+ const delta=target===null?0:target-pending;
+ const chosen=forecasts.filter(e=>checked.includes(e.id));
+ const removed=chosen.reduce((n,e)=>n+Number(e.amount_cents),0);
+ const ready=!!card&&validDate(due)&&target!==null&&(advanced?(delta!==0||chosen.length>0)&&confirmed:delta>0);
+ function reset(){setChecked([]);setConfirmed(false);}
  return <form className="nf-quick-form" onSubmit={e=>{
-  e.preventDefault();setLocal("");
-  if(!card||!validDate(due)||difference<=0){setLocal("Confira o cartão e o valor integral da fatura.");return;}
-  onSave([{id:crypto.randomUUID(),description:invoice+card+" · Complemento da fatura",kind:"expense",status:"planned",notes:cash,account_id:null,amount_cents:difference,due_on:due}]);
+  e.preventDefault();if(!ready||target===null)return;
+  if(advanced&&onReconcile)onReconcile(card,due,target,pending,chosen);
+  else if(!advanced&&delta>0)onSave([{id:crypto.randomUUID(),description:invoice+card+" · Complemento da fatura",kind:"expense",status:"planned",notes:cash,account_id:null,amount_cents:delta,due_on:due}]);
  }}>
- <label>Cartão<select required value={card} onChange={e=>setCard(e.target.value)}><option value="">Selecione</option>{names.map(n=><option key={n}>{n}</option>)}</select></label>
- {!names.length&&<p>Cadastre um cartão na aba Cartões.</p>}
- <label>Vencimento<input required type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
- <label className="nf-big-amount">Valor total da fatura (R$)<input required inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)} placeholder="0,00"/></label>
- {existing.some(r=>r.status==="posted")&&<p className="nf-form-note">Informe o total incluindo o que já foi pago, não apenas o restante.</p>}
- <div className="nf-card-preview"><div><small>Já registrado</small><strong>{format(total)}</strong></div><div><small>Complemento a registrar</small><strong>{format(Math.max(0,difference))}</strong></div></div>
- {value&&difference<=0&&<p className="nf-form-note">Se o total já está registrado, não adicione outra fatura. Para corrigir um valor menor, revise os lançamentos existentes.</p>}
- {(local||error)&&<p role="alert">{local||error}</p>}
- <button disabled={busy||!card||difference<=0}>Salvar fatura</button>
+ <label>Cartão<select required value={card} onChange={e=>{setCard(e.target.value);setDue(nextDue(e.target.value));reset();}}><option value="">Selecione</option>{names.map(n=><option key={n}>{n}</option>)}</select></label>
+ <label>Vencimento<input required type="date" value={due} onChange={e=>{setDue(e.target.value);reset();}}/></label>
+ <label className="nf-big-amount">Valor restante a pagar no banco (R$)<input required inputMode="decimal" value={value} onChange={e=>{setValue(e.target.value);setConfirmed(false);}} placeholder="0,00"/></label>
+ <p className="nf-form-note">Informe o valor que ainda falta pagar, descontando pagamentos já feitos. Registrar a fatura não é pagar.</p>
+ <div className="nf-card-preview"><div><small>Pendente no Casa MS</small><strong>{format(pending)}</strong></div><div><small>Pagamentos registrados</small><strong>{format(paid)}</strong></div>{target!==null&&<><div><small>{delta<0?"Redução de fatura":"Acréscimo à fatura"}</small><strong>{format(Math.abs(delta))}</strong></div><div><small>Novo restante</small><strong>{format(target)}</strong></div></>}</div>
+ {advanced&&forecasts.length>0&&<fieldset className="nf-card-reconcile"><legend>Previsões deste mês já incluídas na fatura</legend><p className="nf-form-note">Marque somente as estimativas inteiramente cobertas por esta fatura. As demais continuam na projeção.</p>{forecasts.map(r=><label key={r.id}><input type="checkbox" checked={checked.includes(r.id)} onChange={e=>{setChecked(old=>e.target.checked?[...old,r.id]:old.filter(id=>id!==r.id));setConfirmed(false);}}/> {r.description.replace("Previsão cartão · ","")} · {format(r.amount_cents)}</label>)}</fieldset>}
+ {target!==null&&advanced&&<><div className="nf-card-preview"><div><small>Variação das despesas projetadas</small><strong>{format(delta-removed)}</strong></div><div><small>Saldo bancário hoje</small><strong>Sem alteração</strong></div></div>{delta<0&&<p className="nf-form-note">A redução ajusta os lançamentos pendentes desta fatura, priorizando o total importado. Não registra pagamento ou estorno bancário.</p>}<fieldset className="nf-card-reconcile"><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Conferi o valor no banco e as previsões selecionadas.</label></fieldset></>}
+ {!advanced&&delta<0&&<p className="nf-form-note">A conciliação de valores menores depende da atualização do banco de dados.</p>}
+ {error&&<p role="alert">{error}</p>}
+ <button disabled={busy||!ready}>{advanced?"Confirmar conciliação":"Salvar fatura"}</button>
  </form>;
 }
-
+export function ReconciliationHistory({data,selected}:{data:Entry[];selected:string}){
+ const rows=data.filter(e=>e.notes===cardReconciliation&&e.status==="posted"&&(!selected||cardName(e.description)===selected)).sort((a,b)=>(b.paid_on??b.due_on).localeCompare(a.paid_on??a.due_on));
+ return rows.length?<details className="nf-card-settings"><summary>Conciliações registradas ({rows.length})</summary>{rows.map(r=><div key={r.id} className="nf-card-detail"><div><b>{r.description.replace(invoice,"")}</b><small>Fatura {dateBR(r.due_on)} · {dateBR(r.paid_on??r.due_on)}</small></div><strong>{format(r.amount_cents)}</strong></div>)}</details>:null;
+}
 
 export function RefundForm({data,selected,today,busy,error,onSave}:{data:Entry[];selected:string;today:string;busy:boolean;error:string;onSave:(entry:Entry,amount:number,date:string,reason:string)=>void}){
  const invoices=data.filter(e=>e.notes===cash&&e.kind==="expense"&&e.status==="planned"&&e.description.startsWith(invoice)&&(!selected||cardName(e.description)===selected));

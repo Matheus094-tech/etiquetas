@@ -19,8 +19,8 @@ import { accountBalance, withOpeningBalances, transferEntry, type Account } from
 import "./finance.css";
 import { NexoIcon } from "../app/AppShell";
 import { QuickDialog, EntryForm, SettlementForm } from "../finance/QuickActions";
-import { CardPurchaseForm, CardSettings, IncludedPurchases, InvoiceForm, RefundForm, RefundHistory } from "../finance/CardPurchases";
-import { includedCard, invoiceRows, cardAdjustment, isCardReceipt, type CreditCard } from "../finance/cards";
+import { CardPurchaseForm, CardSettings, IncludedPurchases, InvoiceForm, RefundForm, RefundHistory, ReconciliationHistory } from "../finance/CardPurchases";
+import { includedCard, invoiceRows, cardAdjustment, cardReconciliation, isCardReceipt, type CreditCard } from "../finance/cards";
 
 const views = [
   {title:"Hoje",icon:"home"},
@@ -167,7 +167,7 @@ function Panel({
     "&notes=in.(" +
     cash +
     "," +
-    food + "," + includedCard + "," + cardAdjustment +
+    food + "," + includedCard + "," + cardAdjustment + "," + cardReconciliation +
     ")";
   const accountFilter="house_id=eq."+house+"&ledger_id=eq."+ledger;
   useEffect(() => {
@@ -235,6 +235,13 @@ function Panel({
       if(!advanced||!Number.isSafeInteger(amount)||amount<=0||amount>expected||!date||date>today||(mode==="payment"&&!account))throw new RangeError("Confira valor, conta e data da fatura.");
       await apiRequest<number>("POST","rpc/finance_card_adjust",{p_house:house,p_ledger:ledger,p_card:cardName(e.description),p_due:e.due_on,p_amount:amount,p_expected:expected,p_account:account,p_date:date,p_operation:crypto.randomUUID(),p_mode:mode,p_reason:reason});
       setPaying(null);setRefund(false);setNotice(mode==="refund"?"Estorno registrado. Fatura atualizada sem mexer no saldo bancário.":"Pagamento registrado. Saldo da fatura e da conta atualizados.");
+    });
+  }
+  function reconcileInvoice(card:string,due:string,target:number,expected:number,forecasts:Entry[]) {
+    void save(async()=>{
+      if(!advanced)throw new RangeError("Atualize o banco de dados.");
+      await apiRequest<number>("POST","rpc/finance_card_reconcile",{p_house:house,p_ledger:ledger,p_card:card,p_due:due,p_target:target,p_expected:expected,p_forecasts:forecasts.map(r=>({id:r.id,amount:r.amount_cents})),p_operation:crypto.randomUUID()});
+      setNewEntry(null);setNotice("Fatura conciliada. Saldo bancário inalterado.");
     });
   }
   function change(e: Entry, status: "posted" | "planned" | "cancelled",account?:string|null, paidDate=today) {
@@ -423,7 +430,7 @@ function Panel({
           {(!coverage || end>coverage) && <p className="nf-coverage">Última previsão de receitas e outras despesas (sem empréstimos): {coverage?br(coverage):"nenhuma"}. O saldo projetado não inclui contas e receitas ainda não registradas.</p>}
           </>}
           {tab==="Por mês" && <><WeekInsights data={data} today={today} book={book}/>{book===cash && <PurchaseSimulator key={ledger+end} data={projectionData} today={today} end={end}/>}</>}
-          {tab==="Cartões" && <><CardOverview registered={cards} data={data} today={today} selected={selectedCard} onPick={pickCard}/><CardSettings cards={cards} data={data} busy={busy} advanced={advanced} onSave={createCard}/><RefundHistory data={data} selected={selectedCard}/>{!advanced&&<p className="nf-form-note">Limites, estornos e pagamentos parciais serão habilitados após a atualização do banco de dados.</p>}<IncludedPurchases data={data} selected={selectedCard} busy={busy} onCancel={e=>change(e,"cancelled")}/></>}
+          {tab==="Cartões" && <><CardOverview registered={cards} data={data} today={today} selected={selectedCard} onPick={pickCard}/><CardSettings cards={cards} data={data} busy={busy} advanced={advanced} onSave={createCard}/><RefundHistory data={data} selected={selectedCard}/><ReconciliationHistory data={data} selected={selectedCard}/>{!advanced&&<p className="nf-form-note">Limites, estornos e pagamentos parciais serão habilitados após a atualização do banco de dados.</p>}<IncludedPurchases data={data} selected={selectedCard} busy={busy} onCancel={e=>change(e,"cancelled")}/></>}
           {tab === "Por mês" ? (
             <Months p={p} today={today} end={end} />
           ) : tab === "Empréstimos" ? (
@@ -492,7 +499,7 @@ function Panel({
           )}
         </>
       )}
-      {data && newEntry && tab==="Cartões" && <QuickDialog title="Registrar fatura" busy={busy} onClose={()=>{setNewEntry(null);show("");}}><InvoiceForm data={data} cards={cards} today={today} selected={selectedCard} busy={busy} error={error} onSave={quickAdd}/></QuickDialog>}
+      {data && newEntry && tab==="Cartões" && <QuickDialog title="Conferir fatura" busy={busy} onClose={()=>{setNewEntry(null);show("");}}><InvoiceForm data={data} cards={cards} today={today} selected={selectedCard} busy={busy} error={error} onSave={quickAdd} advanced={advanced} onReconcile={reconcileInvoice}/></QuickDialog>}
       {data && newEntry && tab!=="Cartões" && <QuickDialog title="Novo lançamento" busy={busy} onClose={()=>{setNewEntry(null);show("");}}><EntryForm onCardPurchase={()=>{setNewEntry(null);setPurchase(true);show("");}} initial={newEntry} today={today} book={book} cardOnly={false} accounts={accounts} busy={busy} shared={shared} error={error} onSave={quickAdd}/></QuickDialog>}
       {data && purchase && <QuickDialog title="Compra no cartão" busy={busy} onClose={()=>{setPurchase(false);show("");}}><CardPurchaseForm data={data} cards={cards} today={today} selected={selectedCard} busy={busy} error={error} onSave={quickAdd}/></QuickDialog>}
       {data && simulate && <QuickDialog title="Simular compra no cartão" busy={false} onClose={()=>setSimulate(false)}><CardPurchaseForm data={data} cards={cards} today={today} selected={selectedCard} busy={false} error="" onSave={()=>{}} projectionData={projectionData} simulate/></QuickDialog>}

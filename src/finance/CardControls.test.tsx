@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach,expect,test,vi} from "vitest";
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
-import {CardPurchaseForm,RefundForm} from "./CardPurchases";
+import {CardPurchaseForm,RefundForm,InvoiceForm} from "./CardPurchases";
 import {SettlementForm} from "./QuickActions";
 import {cardLimit,type CreditCard} from "./cards";
 import {cash,type Entry} from "./flow";
@@ -43,4 +43,18 @@ test("simulação parcelada não grava lançamentos",()=>{
  expect(screen.getByText("Menor saldo com compra")).toBeTruthy();
  expect(screen.queryByText("Registrar compra no cartão")).toBeNull();
  expect(save).not.toHaveBeenCalled();
+});
+
+test("conciliação reduz pendência e exige confirmação das previsões selecionadas",()=>{
+ const save=vi.fn(),legacy=vi.fn();
+ const forecast:Entry={...bill,id:"p",description:"Previsão cartão · Combustível",due_on:"2027-02-01",amount_cents:10000};
+ const other:Entry={...forecast,id:"other",due_on:"2027-03-01"};
+ render(<InvoiceForm data={[bill,forecast,other]} cards={[card]} today="2027-01-01" selected={card.name} busy={false} error="" onSave={legacy} advanced onReconcile={save}/>);
+ fireEvent.change(screen.getByLabelText("Valor restante a pagar no banco (R$)"),{target:{value:"400"}});
+ expect((screen.getByText("Confirmar conciliação") as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByLabelText(/Combustível/));
+ fireEvent.click(screen.getByLabelText(/Conferi o valor/));
+ fireEvent.click(screen.getByText("Confirmar conciliação"));
+ expect(save).toHaveBeenCalledWith(card.name,bill.due_on,40000,50000,[forecast]);
+ expect(legacy).not.toHaveBeenCalled();
 });

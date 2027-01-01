@@ -1,8 +1,8 @@
-import {cash, invoice, monthDate, type Entry} from "./flow";
+import {cash, invoice, monthDate, isCardForecast, type Entry} from "./flow";
 import {cardName} from "./insights";
 
 export const cardAdjustment = "nexo.card.adjustment.v1";
-export const isCardReceipt = (e:Entry) => e.notes===cardAdjustment || (e.description.startsWith(invoice)&&e.description.endsWith(" · Pagamento registrado")&&e.status==="posted");
+export const isCardReceipt = (e:Entry) => (e.notes===cardAdjustment || e.notes==="nexo.card.reconcile.v1") || (e.description.startsWith(invoice)&&e.description.endsWith(" · Pagamento registrado")&&e.status==="posted");
 export const includedCard = "nexo.card.included.v1";
 export type CreditCard = {id:string;kind:"credit_card";name:string;closing_day:number|null;due_day:number|null;credit_limit_cents?:number|null};
 export type PurchaseMode = "once"|"installments"|"recurring";
@@ -55,4 +55,15 @@ export function cardLimit(card:CreditCard|undefined, committed:number){
   if(card?.credit_limit_cents==null)return null;
   const limit=Number(card.credit_limit_cents);
   return {limit,committed,available:limit-committed};
+}
+
+export const cardReconciliation = "nexo.card.reconcile.v1";
+export function reconciliation(data:Entry[],card:string,due:string) {
+  const rows=data.filter(e=>e.notes===cash&&e.kind==="expense"&&e.description.startsWith(invoice)&&cardName(e.description)===card&&e.due_on===due);
+  const sum=(items:Entry[])=>items.reduce((n,e)=>n+Number(e.amount_cents),0);
+  return {
+    pending:sum(rows.filter(e=>e.status==="planned")),
+    paid:sum(rows.filter(e=>e.status==="posted")),
+    forecasts:data.filter(e=>e.notes===cash&&e.status==="planned"&&isCardForecast(e)&&e.due_on.slice(0,7)===due.slice(0,7)),
+  };
 }

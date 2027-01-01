@@ -201,7 +201,7 @@ test("fatura integral registra apenas a diferença das compras já previstas", a
  fireEvent.click(screen.getByRole("button",{name:"Cartões"}));
  fireEvent.click(screen.getByText("Nova fatura"));
  fireEvent.change(screen.getByLabelText("Vencimento"),{target:{value:"2027-02-07"}});
- fireEvent.change(screen.getByLabelText("Valor total da fatura (R$)"),{target:{value:"100,00"}});
+ fireEvent.change(screen.getByLabelText("Valor restante a pagar no banco (R$)"),{target:{value:"100,00"}});
  fireEvent.click(screen.getByText("Salvar fatura"));
  await waitFor(()=>expect(api).toHaveBeenCalledWith("POST","finance_transactions",[expect.objectContaining({amount_cents:8000,account_id:null,status:"planned"})]));
  cleanup();
