@@ -15,8 +15,19 @@ export function PasswordGate() {
   useEffect(()=>{
     if (!accessToken || !userId) return;
     let active=true;
-    getPasswordAccessState().then(state=>{if(active)setResult({token:accessToken,state});})
-      .catch(()=>{if(active)setResult({token:accessToken,state:"error"});});
+    async function verify() {
+      for (let i=0;i<3&&active;i++) {
+        try {
+          const state=await getPasswordAccessState();
+          if(active)setResult({token:accessToken!,state});
+          return;
+        } catch {
+          if(i===2){if(active)setResult({token:accessToken!,state:"error"});return;}
+          await new Promise(resolve=>setTimeout(resolve,350*(i+1)));
+        }
+      }
+    }
+    void verify();
     return ()=>{active=false;};
   },[accessToken,userId,attempt]);
   if (!session) return <Navigate to="/login" replace/>;
@@ -29,7 +40,7 @@ export function PasswordGate() {
   if (result.state==="ready") return <Outlet/>;
   return <main className="casa-auth"><div className="casa-auth__card">
     <h1>{result.state==="reauth_required"?"Entre novamente":"Não foi possível verificar sua conta"}</h1>
-    <p>Por segurança, o acesso permanece bloqueado até a verificação.</p>
+    <p>{result.state==="error"?"Não conseguimos confirmar a sessão agora. Tente novamente sem precisar digitar sua senha.":"Por segurança, entre novamente para renovar a autorização."}</p>
     <div className="casa-form">
       {result.state==="error" && <button className="casa-primary" onClick={()=>{setResult(null);setAttempt(a=>a+1);}}>Tentar novamente</button>}
       <button className="casa-secondary" onClick={()=>{void exit();}}>Voltar para o login</button>

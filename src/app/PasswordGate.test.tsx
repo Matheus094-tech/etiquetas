@@ -40,11 +40,19 @@ describe("primeiro acesso",()=>{
    await screen.findByText("Dados privados");
  });
  it("falha fechada em erro de rede e verifica novamente",async()=>{
-   vi.mocked(getPasswordAccessState).mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce("ready"); entry();
-   await screen.findByText("Não foi possível verificar sua conta");
+   vi.mocked(getPasswordAccessState).mockRejectedValueOnce(Error("offline")).mockRejectedValueOnce(Error("offline")).mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce("ready"); entry();
+   await screen.findByText("Não foi possível verificar sua conta",{}, {timeout:2500});
    expect(screen.queryByText("Dados privados")).toBeNull();
    fireEvent.click(screen.getByRole("button",{name:"Tentar novamente"}));
    await screen.findByText("Dados privados");
+ });
+ it("recupera uma falha transitória sem exigir outro login",async()=>{
+   vi.mocked(getPasswordAccessState).mockRejectedValueOnce(Error("temporary")).mockResolvedValueOnce("ready");
+   entry();
+   expect(screen.queryByText("Dados privados")).toBeNull();
+   await screen.findByText("Dados privados");
+   expect(getPasswordAccessState).toHaveBeenCalledTimes(2);
+   expect(signOut).not.toHaveBeenCalled();
  });
  it("exige nova autenticação para token anterior",async()=>{
    vi.mocked(getPasswordAccessState).mockResolvedValue("reauth_required"); entry();
